@@ -1,0 +1,37 @@
+from abc import ABC, abstractmethod
+
+class Pengguna():
+    def __init__(self, nama, email, password, role):
+        self.nama = nama
+        self.email = email
+        self.__password = password
+        self.role = role
+
+    # email
+    @property
+    def email(self):
+        return self._email
+
+    # new email
+    @email.setter
+    def email(self, email_baru:str):
+        if "@" in email_baru:
+            self._email = email_baru
+        else: 
+            raise ValueError("Format email tidak valid")
+
+    # password
+    def check_password(self, password_input: str) -> bool:
+        return self.__password == password_input
+
+    def ubah_password(self, password_lama: str, password_baru: str):
+        if self.check_password(password_lama):
+            self.__password = password_baru
+            print("Password berhasil diubah.")
+        else:
+            raise ValueError("Password lama salah!")
+
+    # info profil
+    @abstractmethod
+    def info_profil(self):
+        pass
