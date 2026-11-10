@@ -1,8 +1,10 @@
-from models.pengguna import Pengguna
 
-class Supplier(Pengguna):
-    def __init__(self, nama, email, password, kota):
-        super().__init__(nama, email, password)
+class Supplier():
+    def __init__(self, id_supplier, nama, email,kontak, kota):
+        self.id_supplier = id_supplier
+        self.nama = nama
+        self.email = email
+        self.kontak = kontak
         self.kota = kota
         self.daftar_barang = []
 
