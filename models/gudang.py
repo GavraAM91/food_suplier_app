@@ -1,4 +1,4 @@
-class Gudang():
+class Gudang:
     def __init__(self, id_gudang, nama_gudang):
         self.id_gudang = id_gudang
         self.nama_gudang = nama_gudang
@@ -8,18 +8,15 @@ class Gudang():
         self.daftar_barang.append(barang)
 
     def check_barang(self, kode_barang):
-        temp = ""
-
-        for n in self.daftar_barang:
-            if n.kode_barang == kode_barang:
-                temp = n.kode_barang
-
-        return temp
+        for b in self.daftar_barang:
+            if b.kode == kode_barang:
+                return b.kode
+        return ""
 
     def kurangi_stok(self, kode_barang, jumlah):
-        for n in self.kode_barang:
-            if n.kode_barang == kode_barang and n.stok >= jumlah:
-                n.kurangi_stok(jumlah)
+        for b in self.daftar_barang:
+            if b.kode == kode_barang and b.stok >= jumlah:
+                b.kurangi_stok(jumlah)
                 return True
         return False
 
@@ -28,3 +25,6 @@ class Gudang():
             if b.kode == kode_barang:
                 return b.stok
         return 0
+
+    def __repr__(self):
+        return f"Gudang(id={self.id_gudang}, nama={self.nama_gudang}, total_barang={len(self.daftar_barang)})"

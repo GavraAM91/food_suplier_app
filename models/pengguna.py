@@ -1,13 +1,13 @@
 from abc import ABC, abstractmethod
 
-ROLE_VALID = ["Seller", "Pengguna", "admin"]
+ROLE_VALID = ["Seller", "Customer", "admin"]
 
-class Pengguna():
+
+class Pengguna(ABC):
     def __init__(self, nama, email, password, role):
         self.nama = nama
         self.email = email
         self.__password = password
-        self.role = role
 
         if role not in ROLE_VALID:
             raise ValueError(f"Role tidak valid. Pilih salah satu: {ROLE_VALID}")
@@ -20,10 +20,10 @@ class Pengguna():
 
     # new email
     @email.setter
-    def email(self, email_baru:str):
+    def email(self, email_baru: str):
         if "@" in email_baru:
             self._email = email_baru
-        else: 
+        else:
             raise ValueError("Format email tidak valid")
 
     # password
@@ -41,4 +41,3 @@ class Pengguna():
     @abstractmethod
     def info_profil(self):
         pass
-

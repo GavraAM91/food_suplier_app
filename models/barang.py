@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
-# @abstractmethod
-class Barang():
+
+class Barang(ABC):
     def __init__(self, kode, nama, harga, stok):
         self.kode = kode
         self.nama = nama
@@ -11,9 +11,6 @@ class Barang():
     @abstractmethod
     def info(self):
         pass
-
-    def __repr__(self):
-        return f"{self.__class__.__name__}(kode={self.kode}, nama={self.nama}, stok={self.stok})"
 
     def tambah_stok(self, jumlah):
         if jumlah < 0:
