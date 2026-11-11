@@ -1,29 +1,36 @@
-from models.bahan_mentah import BahanMentah
-from models.bahan_jadi import BahanJadi
+from models.bahan_mentah import BarangMentah
+from models.bahan_jadi import BarangJadi
 from repositories.inventaris_repository import InventarisRepository
-from utils.validasi_barang import validasi_stok_tidak_negatif, validasi_harga 
+from utils.validasi_barang import validasi_stok, validasi_harga 
 
 class InventarisService:
     def __init__(self, repository: InventarisRepository):
         self.repository = repository
 
-    def tambah_bahan_mentah(self, id_barang, nama, harga, stok, supplier):
-        validasi_stok_tidak_negatif(stok)
+    def tambah_barang_baru(self, gudang, barang):
+        validasi_stok(barang.stok)
+        validasi_harga(barang.harga)
+
+        self.repository.tambah_barang(gudang, barang)
+        return f"Barang '{barang.nama}' berhasil ditambahkan ke {gudang.nama_gudang}."
+
+    def tambah_bahan_mentah(self, gudang, id_barang, nama, harga, stok, tanggal_kadaluarsa, satuan):
+        validasi_stok(stok)
         validasi_harga(harga)
 
-        bahan_baru = BahanMentah(id_barang, nama, harga, stok, supplier)
+        bahan_baru = BarangMentah(id_barang, nama, harga, stok, tanggal_kadaluarsa, satuan)
 
-        self.repository.tambah_barang(bahan_baru)
-        return f"Bahan Mentah '{nama}' dari supplier {supplier} berhasil ditambahkan."
+        self.repository.tambah_barang(gudang, bahan_baru)
+        return f"Bahan Mentah '{nama}' berhasil ditambahkan."
 
-    def tambah_bahan_jadi(self, id_barang, nama, harga, stok, tanggal_produksi):
-        validasi_stok_tidak_negatif(stok)
+    def tambah_bahan_jadi(self, gudang, id_barang, nama, harga, stok, tanggal_jadi, tanggal_kadaluarsa):
+        validasi_stok(stok)
         validasi_harga(harga)
 
-        bahan_baru = BahanJadi(id_barang, nama, harga, stok, tanggal_produksi)
+        bahan_baru = BarangJadi(id_barang, nama, harga, stok, tanggal_jadi, tanggal_kadaluarsa)
 
-        self.repository.tambah_barang(bahan_baru)
-        return f"Bahan Jadi '{nama}' (Produksi: {tanggal_produksi}) berhasil ditambahkan."
+        self.repository.tambah_barang(gudang, bahan_baru)
+        return f"Bahan Jadi '{nama}' berhasil ditambahkan."
 
     def tambah_stok(self, id_barang, jumlah_tambahan):
         if jumlah_tambahan <= 0:
@@ -46,7 +53,7 @@ class InventarisService:
             raise ValueError(f"Gagal mengurangi stok. Barang ID {id_barang} tidak ditemukan.")
 
         stok_akhir = barang.stok - jumlah_pengurangan
-        validasi_stok_tidak_negatif(stok_akhir) 
+        validasi_stok(stok_akhir) 
 
         barang.stok = stok_akhir
         self.repository.update_barang(barang)

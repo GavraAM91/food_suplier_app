@@ -11,10 +11,27 @@ class LaporanService:
 
         laporan = []
         for barang in semua_barang:
-            tipe = "Bahan Mentah" if hasattr(barang, 'supplier') else "Bahan Jadi"
-            laporan.append(f"[{tipe}] {barang.nama} (ID: {barang.id}) | Stok: {barang.stok} | Harga: Rp{barang.harga}")
+            tipe = "Bahan Mentah" if hasattr(barang, 'satuan') else "Bahan Jadi"
+            laporan.append(f"[{tipe}] {barang.nama} (ID: {barang.kode}) | Stok: {barang.stok} | Harga: Rp{barang.harga}")
         
         return laporan
+
+    def cetak_laporan(self):
+        laporan_stok = self.dapatkan_laporan_semua_stok()
+        if isinstance(laporan_stok, str):
+            print(laporan_stok)
+        else:
+            for baris in laporan_stok:
+                print(baris)
+
+        print()
+
+        laporan_kritis = self.dapatkan_laporan_stok_kritis()
+        if isinstance(laporan_kritis, str):
+            print(laporan_kritis)
+        else:
+            for baris in laporan_kritis:
+                print(baris)
 
     #laporan stok yg hampir habis
     def dapatkan_laporan_stok_kritis(self, batas_minimum=10):

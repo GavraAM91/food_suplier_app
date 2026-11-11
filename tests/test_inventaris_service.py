@@ -1,51 +1,75 @@
 import unittest
+from models.bahan_mentah import BahanMentah
+from models.bahan_jadi import BahanJadi
 from repositories.inventaris_repository import InventarisRepository
-from services.inventaris_service import InventarisService
 
-class TestInventarisService(unittest.TestCase):
-    
+
+class TestInventarisRepository(unittest.TestCase):
+
     def setUp(self):
-        """
-        Tahap Arrange (Persiapan):
-        Fungsi ini dieksekusi otomatis oleh Python SEBELUM setiap fungsi test_ dijalankan.
-        Tujuannya agar tiap skenario test menggunakan gudang (repository) yang masih kosong (fresh).
-        """
         self.repo = InventarisRepository()
-        self.service = InventarisService(self.repo)
+        self.beras = BahanMentah(
+            kode="BM001",
+            nama="Beras Premium",
+            harga=12000,
+            stok=100,
+            satuan="kg",
+            asal="Cianjur",
+        )
+        self.keripik = BahanJadi(
+            kode="BJ001",
+            nama="Keripik Singkong",
+            harga=15000,
+            stok=40,
+            satuan="pack",
+            kategori="Snack",
+        )
 
-    def test_tambah_bahan_mentah_berhasil(self):
-        """Menguji apakah service berhasil memasukkan data ke repository."""
-        # Act
-        hasil = self.service.tambah_bahan_mentah("BM01", "Gula", 12000, 100, "PT Manis")
-        
-        # Assert
-        semua_barang = self.repo.ambil_semua_barang()
-        self.assertEqual(len(semua_barang), 1)
-        self.assertEqual(semua_barang[0].nama, "Gula")
-        self.assertIn("berhasil ditambahkan", hasil)
+    def test_simpan_dan_ambil(self):
+        self.repo.simpan(self.beras)
+        hasil = self.repo.ambil("BM001")
+        self.assertIsNotNone(hasil)
+        self.assertEqual(hasil.nama, "Beras Premium")
+        self.assertEqual(hasil.stok, 100)
 
-    def test_kurangi_stok_normal(self):
-        """Menguji pengurangan stok untuk transaksi wajar."""
-        # Arrange (Isi gudang dulu)
-        self.service.tambah_bahan_mentah("BM02", "Garam", 5000, 20, "PT Asin")
-        
-        # Act (Kurangi 5 stok)
-        self.service.kurangi_stok("BM02", 5)
-        
-        # Assert (Buktikan sisa stok jadi 15)
-        barang = self.repo.cari_barang_by_id("BM02")
-        self.assertEqual(barang.stok, 15)
+    def test_ambil_tidak_ada(self):
+        hasil = self.repo.ambil("XXX")
+        self.assertIsNone(hasil)
 
-    def test_kurangi_stok_melebihi_batas_ditolak(self):
-        """
-        Menguji skenario ekstrem: Apa yang terjadi jika user mencoba beli 50
-        padahal stok di gudang cuma 10? Harus muncul ValueError dari layer utils.
-        """
-        # Arrange
-        self.service.tambah_bahan_mentah("BM03", "Beras", 15000, 10, "PT Padi")
-        
+    def test_ambil_semua(self):
+        self.repo.simpan(self.beras)
+        self.repo.simpan(self.keripik)
+        semua = self.repo.ambil_semua()
+        self.assertEqual(len(semua), 2)
+
+    def test_hapus(self):
+        self.repo.simpan(self.beras)
+        self.assertTrue(self.repo.hapus("BM001"))
+        self.assertIsNone(self.repo.ambil("BM001"))
+        self.assertFalse(self.repo.hapus("BM001"))
+
+    def test_update_stok(self):
+        self.repo.simpan(self.beras)
+        updated = self.repo.update_stok("BM001", 80)
+        self.assertEqual(updated.stok, 80)
+        self.assertEqual(self.repo.ambil("BM001").stok, 80)
+
+    def test_update_stok_tidak_ditemukan(self):
         with self.assertRaises(ValueError):
-            self.service.kurangi_stok("BM03", 50)
+            self.repo.update_stok("XXX", 10)
 
-if __name__ == '__main__':
+    def test_cari_nama(self):
+        self.repo.simpan(self.beras)
+        self.repo.simpan(self.keripik)
+        hasil = self.repo.cari_nama("beras")
+        self.assertEqual(len(hasil), 1)
+        self.assertEqual(hasil[0].kode, "BM001")
+
+    def test_cari_nama_tidak_ada(self):
+        self.repo.simpan(self.beras)
+        hasil = self.repo.cari_nama("minyak")
+        self.assertEqual(len(hasil), 0)
+
+
+if __name__ == "__main__":
     unittest.main()

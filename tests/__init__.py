@@ -1,5 +1,23 @@
-from tests.test_barang import Test_Barang
-from tests.test_inventaris_service import Test_InventarisService
-from tests.test_validasi import Test_Validasi
+from tests.test_validasi import (
+    TestValidasiUmum,
+    TestValidasiBarang,
+    TestValidasiPesanan,
+)
+from tests.test_barang import (
+    TestBahanMentah,
+    TestBahanJadi,
+    TestItemBarang,
+)
+from tests.test_inventaris_service import (
+    TestInventarisRepository,
+)
 
-__all__ = ["Test_Barang", "Test_InventarisService", "Test_Validasi"] 
+__all__ = [
+    "TestValidasiUmum",
+    "TestValidasiBarang",
+    "TestValidasiPesanan",
+    "TestBahanMentah",
+    "TestBahanJadi",
+    "TestItemBarang",
+    "TestInventarisRepository",
+]

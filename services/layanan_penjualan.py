@@ -1,34 +1,36 @@
 from models.pesanan import Pesanan
-from models.item_pesanan import ItemPesanan
-from services.inventaris_service import InventarisService
-from utils.validasi_pesanan import validasi_total_pesanan
+from repositories.inventaris_repository import InventarisRepository
+from utils.validasi_pesanan import validasi_jumlah_pesanan
 
 class LayananPenjualan:
-    def __init__(self, inventaris_service: InventarisService):
-        self.inventaris_service = inventaris_service
+    def __init__(self, repository: InventarisRepository):
+        self.repository = repository
         self.riwayat_transaksi = [] 
 
-    def buat_pesanan(self, id_pesanan, customer, daftar_item_mentah):
-        pesanan_baru = Pesanan(id_pesanan, customer)
+    def proses_pesanan(self, pesanan: Pesanan):
+        customer = pesanan.customer
 
-        for item in daftar_item_mentah:
-            barang = self.inventaris_service.repository.cari_barang_by_id(item['id_barang'])
-            
+        # cek ketersediaan stok untuk semua item sebelum ada yang dikurangi
+        for item in pesanan.items:
+            validasi_jumlah_pesanan(item.jumlah_dipesan)
+
+            barang = self.repository.cari_barang_by_id(item.kode)
             if not barang:
-                raise ValueError(f"Transaksi dibatalkan: Barang ID {item['id_barang']} tidak valid.")
-            if barang.stok < item['jumlah']:
-                raise ValueError(f"Transaksi dibatalkan: Stok '{barang.nama}' tidak cukup. Permintaan: {item['jumlah']}, Sisa Gudang: {barang.stok}.")
-            
-            item_obj = ItemPesanan(barang, item['jumlah'])
-            pesanan_baru.tambah_item(item_obj)
+                return False, f"Transaksi dibatalkan: Barang '{item.kode}' tidak ditemukan."
+            if barang.stok < item.jumlah_dipesan:
+                return False, f"Transaksi dibatalkan: Stok '{barang.nama}' tidak cukup. Permintaan: {item.jumlah_dipesan}, Sisa Gudang: {barang.stok}."
 
-        for item in pesanan_baru.daftar_item:
-            self.inventaris_service.kurangi_stok(item.barang.id, item.jumlah)
+        total_harga = pesanan.total_harga()
+        if customer.saldo < total_harga:
+            return False, f"Transaksi dibatalkan: Saldo {customer.nama} tidak mencukupi."
 
-        total_harga = pesanan_baru.hitung_total()
-        validasi_total_pesanan(total_harga) 
-        
-        pesanan_baru.status = "Selesai"
-        self.riwayat_transaksi.append(pesanan_baru)
-        
-        return pesanan_baru
+        # semua aman, baru kurangi stok dan saldo
+        for item in pesanan.items:
+            barang = self.repository.cari_barang_by_id(item.kode)
+            barang.kurangi_stok(item.jumlah_dipesan)
+            self.repository.update_barang(barang)
+
+        customer.saldo -= total_harga
+        self.riwayat_transaksi.append(pesanan)
+
+        return True, f"Pesanan {pesanan.id_pesanan} berhasil diproses. Total: Rp{total_harga:,.0f}" 

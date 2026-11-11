@@ -31,7 +31,7 @@ def validasi_stok(stok_barang):
 def validasi_satuan(satuan_barang):
     satuan_valid = ["kg", "gram", "liter", "pcs", "pack"]
     
-    if satuan_valid not in satuan_valid:
+    if satuan_barang not in satuan_valid:
         raise ValueError(f"Satuan tidak valid. Pilih salah satu: {satuan_valid}")
     return True
 
