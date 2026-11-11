@@ -1,5 +1,3 @@
-# VALIDASI UMUM (pengguna)
-
 # validasi email
 def validasi_email(email):
     if not email or not isinstance(email, str):
