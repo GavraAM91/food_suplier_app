@@ -1,0 +1,28 @@
+Informasi Transaksi
+ID Pesanan     : P0001
+Tanggal        : (simulasi / data contoh di main.py)
+Status         : Berhasil diproses
+Data Customer
+Nama           : Leo
+Email          : LeoSukaBapak@gmail.com
+Alamat         : Jalan Pagesangan no.1, Sidoarjo
+Saldo Awal     : Rp 2.000.000
+Saldo Akhir    : Rp 1.910.000
+Detail Item yang Dibeli
+
+
+
+| No | Kode | Nama Barang | Harga Satuan | Jumlah | Subtotal |
+
+| 1 | B001 | Tepung Terigu | Rp 12.000 | 5 | Rp 60.000 |
+| 2 | BJ01 | Roti Tawar | Rp 15.000 | 2 | Rp 30.000 |
+
+Ringkasan
+Total Item     : 2 jenis barang
+Total Qty      : 7
+Total Pembayaran : Rp 90.000
+
+Stok Setelah Penjualan
+Tepung Terigu (B001) : 45 kg (dari 50)
+Gula Pasir (B002)    : 30 kg (tidak terjual)
+Roti Tawar (BJ01)    : 18 pcs (dari 20)
