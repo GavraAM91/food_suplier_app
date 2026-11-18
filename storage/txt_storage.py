@@ -1,7 +1,7 @@
 from storage.base_storage import BaseStorage
-from storage.execptions import FileTidakDitemukanError, FormatFileError, StorageError
+from storage.exceptions import FileNotFoundError, FormatFileError, StorageError
 
-class TXTStorage(BaseStorage):
+class TxtStorage(BaseStorage):
     def simpan_file(self, nama_file, daftar_baris):
         try:
             with open(self._path(nama_file), "w", encoding="utf-8") as file:

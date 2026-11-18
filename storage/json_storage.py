@@ -1,9 +1,9 @@
 import json
 
 from storage.base_storage import BaseStorage
-from storage.execptions import StorageError, FormatFileError, FileTidakDitemukanError
+from storage.exceptions import StorageError, FormatFileError, FileNotFoundError
 
-class JSONStorage(BaseStorage):
+class JsonStorage(BaseStorage):
     def simpan(self, nama_file, data):
         try:
             with open(self._path(nama_file), "w", encoding="utf-") as f:

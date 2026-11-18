@@ -3,7 +3,7 @@ import os
 from datetime import datetime
 
 from storage.base_storage import BaseStorage
-from storage.execptions import StorageError, FormatFileError
+from storage.exceptions import StorageError, FormatFileError
 
 NAMA_FILE_RIWAYAT = "history_penjualan.csv"
 
