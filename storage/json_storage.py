@@ -19,7 +19,7 @@ class JsonStorage(BaseStorage):
             with open(self._path(nama_file), "r", encoding="utf-8") as f:
                 return json.load(f)
         except FileNotFoundError as e:
-            raise FileTidakDitemukanError(f"File '{nama_file}' tidak ditemukan") from e
+            raise FileNotFoundError(f"File '{nama_file}' tidak ditemukan") from e
         except json.JSONDecodeError as e:
             raise FormatFileError(f"JSON '{nama_file}' rusak di baris {e.lineno}: {e.msg}") from e
         except OSError as e:
