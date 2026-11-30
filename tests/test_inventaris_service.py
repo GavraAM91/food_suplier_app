@@ -1,6 +1,6 @@
 import unittest
-from models.bahan_mentah import BahanMentah
-from models.bahan_jadi import BahanJadi
+from models.barang import BarangMentah
+from models.barang import BarangJadi
 from repositories.inventaris_repository import InventarisRepository
 
 
@@ -8,7 +8,7 @@ class TestInventarisRepository(unittest.TestCase):
 
     def setUp(self):
         self.repo = InventarisRepository()
-        self.beras = BahanMentah(
+        self.beras = BarangMentah(
             kode="BM001",
             nama="Beras Premium",
             harga=12000,
@@ -16,7 +16,7 @@ class TestInventarisRepository(unittest.TestCase):
             satuan="kg",
             asal="Cianjur",
         )
-        self.keripik = BahanJadi(
+        self.keripik = BarangJadi(
             kode="BJ001",
             nama="Keripik Singkong",
             harga=15000,

@@ -1,6 +1,5 @@
 from abc import ABC, abstractmethod
 
-
 class Barang(ABC):
     def __init__(self, kode, nama, harga, stok):
         self.kode = kode

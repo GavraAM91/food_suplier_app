@@ -1,13 +1,13 @@
 import unittest
-from models.bahan_mentah import BahanMentah
-from models.bahan_jadi import BahanJadi
+from models.barang import BarangMentah
+from models.barang import BarangJadi
 from models.item_pesanan import ItemBarang
 
 
-class TestBahanMentah(unittest.TestCase):
+class TestBarangMentah(unittest.TestCase):
 
     def setUp(self):
-        self.barang = BahanMentah(
+        self.barang = BarangMentah(
             kode="BM001",
             nama="Beras",
             harga=12000,
@@ -50,10 +50,10 @@ class TestBahanMentah(unittest.TestCase):
         self.assertIn("BM001", teks)
 
 
-class TestBahanJadi(unittest.TestCase):
+class TestBarangJadi(unittest.TestCase):
 
     def setUp(self):
-        self.barang = BahanJadi(
+        self.barang = BarangJadi(
             kode="BJ001",
             nama="Keripik",
             harga=15000,
