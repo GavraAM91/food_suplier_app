@@ -61,3 +61,18 @@ class InventarisService:
 
     def ambil_semua_barang(self):
         return self.repository.ambil_semua_barang()
+
+    def update_barang(self, barang):
+        validasi_stok(barang.stok)
+        validasi_harga(barang.harga)
+
+        berhasil = self.repository.update_barang(barang)
+        if not berhasil:
+            raise ValueError(f"Barang ID {barang.kode} tidak ditemukan.")
+        return f"Barang '{barang.nama}' berhasil diperbarui."
+
+    def hapus_barang(self, id_barang):
+        berhasil = self.repository.hapus_barang(id_barang)
+        if not berhasil:
+            raise ValueError(f"Barang ID {id_barang} tidak ditemukan.")
+        return f"Barang ID '{id_barang}' berhasil dihapus."

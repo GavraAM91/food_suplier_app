@@ -1,1 +1,3 @@
 pytest
+customtkinter
+psycopg2-binary
