@@ -87,30 +87,3 @@ def bangun_fitur_waktu(
             X[col] = dow[col] if col in dow.columns else 0.0
 
     return X
-
-def konversi_dataset_eksternal(df_raw: pd.DataFrame) -> list[dict]:
-    
-    kolom_eksternal = {"Date", "ProductNo", "ProductName", "Price", "Quantity"}
-    if not kolom_eksternal.issubset(df_raw.columns):
-        return df_raw.to_dict(orient="records")
-
-    # Abaikan baris retur/pembatalan (Quantity <= 0)
-    df = df_raw[pd.to_numeric(df_raw["Quantity"], errors="coerce") > 0].copy()
-    df["Price"] = pd.to_numeric(df["Price"], errors="coerce").fillna(0.0)
-    df["Quantity"] = pd.to_numeric(df["Quantity"], errors="coerce").fillna(0.0)
-    df["subtotal"] = df["Price"] * df["Quantity"]
-
-    hasil = pd.DataFrame(
-        {
-            "tanggal_transaksi": pd.to_datetime(df["Date"]).dt.strftime("%Y-%m-%d 00:00:00"),
-            "id_pesanan": df.get("TransactionNo", "EXT").astype(str),
-            "nama_customer": df.get("CustomerNo", "GUEST").fillna("GUEST").astype(str),
-            "kode_barang": df["ProductNo"].astype(str).str.strip(),
-            "nama_barang": df["ProductName"].astype(str).str.strip(),
-            "harga_satuan": df["Price"],
-            "jumlah_dipesan": df["Quantity"],
-            "subtotal": df["subtotal"],
-            "total_transaksi": df["subtotal"],
-        }
-    )
-    return hasil.to_dict(orient="records")
