@@ -4,7 +4,7 @@ from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 from ml.features.time_features import agregasi_qty_barang_harian, bangun_fitur_waktu
-from ml.predictors.daily_sales_lr import HARI_INDONESIA
+from ml.predictor.daily_sales_lr import HARI_INDONESIA
 
 
 class ItemTrendLinearPredictor:
