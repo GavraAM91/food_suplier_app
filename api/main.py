@@ -22,16 +22,14 @@ class RekomendasiMasuk(BaseModel):
     prioritas_restock: list[str] = []
     pass
 
-
+    
 class TriggerN8nRequest(BaseModel):
     # TODO: definisikan field JSON untuk trigger n8n
     pertanyaan: str="Analisis stok saat ini dan beri rekomendasi restock."
     batas_mininum: int = 10
     pass
 
-
 # TODO: buat endpoint GET (melempar data ke n8n) dan POST/GET (menerima & mengambil rekomendasi)
-
 @app.get('/')
 def root():
     return {"status": "ok", "message": "Food Supplier API Working"}
@@ -70,7 +68,7 @@ def post_rekomendasi_n8n(body: RekomendasiMasuk):
     saved = ai_services.simpan_rekomendasi(body.model_dump())
     return {
         "status": "diterima",
-        "data": "tersimpan"
+        "data": saved
     }
 
 @app.get("/ai/rekomendasi")

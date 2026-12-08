@@ -50,7 +50,6 @@ class AiServices:
             raise ValueError("Webhook N8N belum diatur! Silahkan diatur")
 
         payload = self.siapkan_data_untuk_n8n()
-        # payload["pertanyaa"]
         
         # kirim ke n8n
         response = requests.post(self.n8n_webhook_url, json=payload, timeout=100)
