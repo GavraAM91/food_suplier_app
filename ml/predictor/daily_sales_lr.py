@@ -21,11 +21,7 @@ HARI_INDONESIA = {
 
 
 class DailySalesLinearPredictor:
-    """
-    Model 1: Regresi Linier untuk memprediksi tren total uang masuk (harga) harian
-    selama 7 hari ke depan.
-    """
-
+    
     def __init__(self, pakai_day_of_week: bool = True, threshold_persen: float = 2.0):
         self.model = LinearRegression()
         self.pakai_day_of_week = pakai_day_of_week

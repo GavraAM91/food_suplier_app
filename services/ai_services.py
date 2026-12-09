@@ -1,90 +1,76 @@
-from pathlib import Path
-from ml.features.time_features import siapkan_dataframe_transaksi
-from ml.predictor.daily_sales_lr import DEFAULT_MODEL_PATH, DailySalesLinearPredictor
-from ml.predictor.item_trend_lr import ItemTrendLinearPredictor
-from repositories.penjualan_repository import PenjualanRepository
-from utils.validasi_dataset_ml import validasi_csv_retraining
+import os
+import requests
+from datetime import datetime
+from services.laporan_service import LaporanService
+from services.inventaris_service import InventarisService
 
+class AiServices:
+    def __init__(self, inventaris_service, laporan_service, n8n_webhook_url: str = ""):
+        # TODO: inisialisasi service & state rekomendasi terakhir
+        self.inventaris_service = inventaris_service
+        self.laporan_service = laporan_service
+        self.n8n_webhook_url = n8n_webhook_url
+        self.rekomendasi_terakhir: dict | None = None
+        self.daftar_barang = []
+        self.stok_kritis = []
+        pass
 
-class AIService:
-    
-    def __init__(
-        self,
-        penjualan_repo: PenjualanRepository | None = None,
-        model_path: Path | str = DEFAULT_MODEL_PATH,
-    ):
-        self.penjualan_repo = penjualan_repo or PenjualanRepository()
-        self.model_path = Path(model_path)
+    def siapkan_data_untuk_n8n(self, batas_minimum: int = 10) -> dict:
+        # TODO: ambil data barang & stok kritis lalu format jadi dict/JSON
+        all_stuff = InventarisService.ambil_semua_barang()
 
-    def _muat_dataframe(self, gunakan_postgres: bool = True):
-        if gunakan_postgres:
-            records = self.penjualan_repo.ambil_semua_transaksi_db()
-        else:
-            records = self.penjualan_repo.ambil_semua_transaksi_csv()
-        return siapkan_dataframe_transaksi(records)
+        for b in all_stuff:
+            self.daftar_barang.append({
+                "kode": b.kode,
+                "nama": b.nama,
+                "harga": b.harga,
+                "stok": b.stok,
+                "kritis" : b.stok <= batas_minimum
+            })
 
-    def retrain_dari_csv(self, path_csv_kustom: str | None = None) -> dict:
-        
-        if path_csv_kustom:
-            records = validasi_csv_retraining(path_csv_kustom, min_hari=7)
-        else:
-            records = self.penjualan_repo.ambil_semua_transaksi_csv()
-
-        df = siapkan_dataframe_transaksi(records)
-
-        model_penjualan = DailySalesLinearPredictor(pakai_day_of_week=True)
-        metrik = model_penjualan.latih(df)
-        lokasi_tersimpan = model_penjualan.simpan_model(self.model_path)
-        preview_prediksi = model_penjualan.prediksi_7_hari()
+        # check barang kritis
+        for item in b:
+            if item["kritis"]:
+                self.stok_kritis.append(item)
 
         return {
-            "status": "berhasil_retrain",
-            "sumber_csv": path_csv_kustom or "history_penjualan.csv",
-            "artefak_model": lokasi_tersimpan,
-            "metrik_evaluasi": metrik,
-            "preview_prediksi_7_hari": preview_prediksi,
+            "timestamp": datetime.now().isoformat(),
+            "batas_minimum": batas_minimum,
+            "total_barang": len(self.daftar_barang),
+            "total_stok_krits": len(self.stok_kritis),
+            "daftar_barang": self.daftar_barang,
+            "stok_kritis": self.stok_kritis
         }
-
-    def prediksi_tren_penjualan_7_hari(self, gunakan_postgres: bool = True) -> dict:
-        """
-        Model 1: Memprediksi tren total uang masuk (harga) harian untuk 7 hari ke depan.
-        """
-        df = self._muat_dataframe(gunakan_postgres=gunakan_postgres)
-        model_penjualan = DailySalesLinearPredictor(pakai_day_of_week=True)
-        model_penjualan.latih(df)
-        model_penjualan.simpan_model(self.model_path)
-        return model_penjualan.prediksi_7_hari()
-
-    def prediksi_tren_barang_7_hari(
-        self, kode_barang: str, gunakan_postgres: bool = True
-    ) -> dict:
-        """
-        Model 2: Memprediksi tren kenaikan penjualan (qty) barang tertentu untuk 7 hari ke depan.
-        """
-        df = self._muat_dataframe(gunakan_postgres=gunakan_postgres)
-        model_barang = ItemTrendLinearPredictor(pakai_day_of_week=False)
-        return model_barang.analisis_dan_prediksi(df, kode_barang=kode_barang)
-
-    def analisis_tren_lengkap(
-        self, kode_barang: str | None = None, gunakan_postgres: bool = True
-    ) -> dict:
+            
         
-        df = self._muat_dataframe(gunakan_postgres=gunakan_postgres)
 
-        model_penjualan = DailySalesLinearPredictor(pakai_day_of_week=True)
-        model_penjualan.latih(df)
-        model_penjualan.simpan_model(self.model_path)
+    def kirim_ke_n8n(self, pertanyaan: str = "", batas_minimum: int = 10) -> dict:
+        # TODO: kirim payload ke webhook n8n dan terima responsnya
+        if not self.n8n_webhook_url:
+            raise ValueError("Webhook N8N belum diatur! Silahkan diatur")
 
-        hasil = {
-            "sumber_data": "PostgreSQL (db_octa_food)" if gunakan_postgres else "CSVStorage",
-            "tren_penjualan_harian": model_penjualan.prediksi_7_hari(),
-            "tren_barang_spesifik": None,
-        }
+        payload = self.siapkan_data_untuk_n8n()
+        # payload["pertanyaa"]
+        
+        # kirim ke n8n
+        response = requests.post(self.n8n_webhook_url, json=payload, timeout=100)
+        response.raise_for_status()
 
-        if kode_barang:
-            model_barang = ItemTrendLinearPredictor(pakai_day_of_week=False)
-            hasil["tren_barang_spesifik"] = model_barang.analisis_dan_prediksi(
-                df, kode_barang=kode_barang
-            )
+        # terima json
+        hasil = response.json()
+        self.simpan_rekomendasi(hasil)
 
         return hasil
+
+    def simpan_rekomendasi(self, data_rekomendasi: dict) -> dict:
+        # TODO: simpan hasil rekomendasi yang diterima dari n8n
+        self.rekomendasi_terakhir = {
+            "diterima_pada": datetime.now().isoformat(),
+            **data_rekomendasi
+        }
+
+        return self.rekomendasi_terakhir
+
+    def ambil_rekomendasi_terakhir(self) -> dict | None:
+        # TODO: kembalikan rekomendasi terakhir
+        return self.rekomendasi_terakhir

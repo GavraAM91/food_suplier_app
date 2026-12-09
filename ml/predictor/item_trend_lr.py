@@ -8,11 +8,7 @@ from ml.predictor.daily_sales_lr import HARI_INDONESIA
 
 
 class ItemTrendLinearPredictor:
-    """
-    Model 2: Regresi Linier untuk memprediksi kenaikan penjualan (qty) barang tertentu
-    selama 7 hari ke depan.
-    """
-
+    
     def __init__(self, pakai_day_of_week: bool = False, threshold_persen: float = 2.0):
         self.model = LinearRegression()
         self.pakai_day_of_week = pakai_day_of_week
