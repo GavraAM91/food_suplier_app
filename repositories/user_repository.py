@@ -1,5 +1,6 @@
-from storage.database import Database as DB
+import uuid
 import bcrypt
+from storage.database import Database as DB
 
 
 class UserRepository:
@@ -21,6 +22,11 @@ class UserRepository:
             password_hash.encode("utf-8"),
         )
 
+    # generate user_id unik
+    @staticmethod
+    def _generate_user_id() -> str:
+        return f"USR-{uuid.uuid4().hex[:8].upper()}"
+
     # cari by email
     def cari_dengan_email(self, email: str) -> dict | None:
         query = "SELECT * FROM users WHERE email = %s"
@@ -32,13 +38,26 @@ class UserRepository:
         return DB.select_one(query, (id_user,))
 
     # tambah user
-    def tambah_pengguna(self, nama: str, email: str, password: str, role: str, address: str, phone: str) -> int:
+    def tambah_pengguna(
+        self,
+        nama: str,
+        email: str,
+        password: str,
+        role: str,
+        address: str,
+        phone: str,
+        user_id: str | None = None,
+    ) -> int:
         hashed_password = self.hash_password(password)
+        uid = user_id or self._generate_user_id()
 
-        query = "INSERT INTO users (name, email, password, role, address, phone) VALUES (%s, %s, %s, %s, %s, %s)"
-        return DB.execute(query, (nama, email, hashed_password, role, address, phone))
+        query = """
+            INSERT INTO users (user_id, name, email, password, role, address, phone)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """
+        return DB.execute(query, (uid, nama, email, hashed_password, role.lower(), address, phone))
 
     # check all user
     def check_semua_pengguna(self) -> list[dict]:
-        query = "SELECT user_id, name, email, role, address, phone FROM users"
+        query = "SELECT user_id, name, email, role, address, phone, created_at FROM users ORDER BY created_at DESC"
         return DB.select(query)

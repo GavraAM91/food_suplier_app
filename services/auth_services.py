@@ -14,7 +14,8 @@ class Authentication:
         validasi_email(email)
         validasi_password(password)
 
-        if role not in ROLE_VALID:
+        role_norm = str(role).strip().lower()
+        if role_norm not in ROLE_VALID:
             raise ValueError(f"Role Tidak Valid, pilih salah satu : {ROLE_VALID}")
 
         if self.user_repository.cari_dengan_email(email):
@@ -24,13 +25,13 @@ class Authentication:
             nama=nama,
             email=email,
             password=password,
-            role=role,
+            role=role_norm,
             address=address,
             phone=phone,
         )
         if affected <= 0:
             raise RuntimeError("Gagal mendaftarkan pengguna baru.")
-
+    
         return self.user_repository.cari_dengan_email(email)
 
     # login
