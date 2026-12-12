@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 load_dotenv()
@@ -14,6 +14,7 @@ from services import (
     Authentication,
     AiServices,
 )
+from utils.validasi import validasi_email, validasi_nama_pengguna
 
 app = FastAPI(title="Food Supplier API")
 
@@ -78,6 +79,28 @@ class TriggerN8nRequest(BaseModel):
     batas_minimum: int = 10
 
 
+class UpdateCustomerProfileRequest(BaseModel):
+    nama: str
+    email: str
+    phone: str
+
+
+class UpdateCustomerAddressRequest(BaseModel):
+    address: str
+
+
+class CheckoutItemRequest(BaseModel):
+    kode: str
+    jumlah: int
+
+
+class CheckoutRequest(BaseModel):
+    customer_id: str
+    shipping_address: str
+    items: list[CheckoutItemRequest]
+    idempotency_key: str | None = None
+
+
 @app.get("/")
 def root():
     return {"status": "ok", "message": "Food Supplier API berjalan"}
@@ -123,6 +146,7 @@ def get_semua_barang():
             "nama": b.nama,
             "harga": b.harga,
             "stok": b.stok,
+            "unit": getattr(b, "satuan", "pcs"),
             "jenis": "bahan_mentah" if isinstance(b, BarangMentah) else "bahan_jadi",
         }
         for b in daftar
@@ -172,11 +196,134 @@ def hapus_barang(kode: str):
 
 
 # ==============================================================
+# CUSTOMER PROFILE, ADDRESS & CHECKOUT
+# ==============================================================
+@app.get("/customer/{customer_id}/profile")
+def get_customer_profile(customer_id: str, x_customer_id: str | None = Header(default=None)):
+    if x_customer_id and x_customer_id != customer_id:
+        raise HTTPException(status_code=403, detail="Akses ditolak: identitas Customer tidak cocok.")
+    user = user_repo.cari_dengan_id(customer_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Profil Customer tidak ditemukan.")
+    return {
+        "status": "ok",
+        "data": {
+            "user_id": user.get("user_id"),
+            "nama": user.get("name", ""),
+            "email": user.get("email", ""),
+            "phone": user.get("phone", ""),
+            "address": user.get("address", ""),
+            "role": user.get("role", "customer"),
+            "saldo": float(user.get("saldo", 0) or 0),
+        },
+    }
+
+
+@app.put("/customer/{customer_id}/profile")
+def update_customer_profile(
+    customer_id: str,
+    body: UpdateCustomerProfileRequest,
+    x_customer_id: str | None = Header(default=None),
+):
+    if x_customer_id and x_customer_id != customer_id:
+        raise HTTPException(status_code=403, detail="Akses ditolak: identitas Customer tidak cocok.")
+    try:
+        validasi_nama_pengguna(body.nama)
+        validasi_email(body.email)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    user = user_repo.cari_dengan_id(customer_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Customer tidak ditemukan.")
+
+    existing_email = user_repo.cari_dengan_email(body.email.strip())
+    if existing_email and str(existing_email.get("user_id")) != str(customer_id):
+        raise HTTPException(status_code=400, detail="Email sudah digunakan oleh akun lain.")
+
+    user_repo.update_profil(
+        id_user=customer_id,
+        nama=body.nama.strip(),
+        email=body.email.strip(),
+        phone=body.phone.strip(),
+    )
+    updated = user_repo.cari_dengan_id(customer_id) or {}
+    return {
+        "status": "ok",
+        "message": "Profil berhasil diperbarui.",
+        "data": {
+            "user_id": updated.get("user_id", customer_id),
+            "nama": updated.get("name", body.nama.strip()),
+            "email": updated.get("email", body.email.strip()),
+            "phone": updated.get("phone", body.phone.strip()),
+            "address": updated.get("address", user.get("address", "")),
+            "role": updated.get("role", "customer"),
+            "saldo": float(updated.get("saldo", user.get("saldo", 0)) or 0),
+        },
+    }
+
+
+@app.put("/customer/{customer_id}/address")
+def update_customer_address(
+    customer_id: str,
+    body: UpdateCustomerAddressRequest,
+    x_customer_id: str | None = Header(default=None),
+):
+    if x_customer_id and x_customer_id != customer_id:
+        raise HTTPException(status_code=403, detail="Akses ditolak: identitas Customer tidak cocok.")
+    addr = (body.address or "").strip()
+    if len(addr) < 5:
+        raise HTTPException(status_code=400, detail="Alamat minimal 5 karakter.")
+
+    user = user_repo.cari_dengan_id(customer_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Customer tidak ditemukan.")
+
+    user_repo.update_alamat(customer_id, addr)
+    return {"status": "ok", "message": "Alamat akun berhasil diperbarui.", "data": {"address": addr}}
+
+
+@app.post("/orders/checkout")
+def checkout_customer(body: CheckoutRequest, x_customer_id: str | None = Header(default=None)):
+    if x_customer_id and x_customer_id != body.customer_id:
+        raise HTTPException(status_code=403, detail="Akses ditolak: identitas Customer tidak cocok.")
+    user = user_repo.cari_dengan_id(body.customer_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Customer tidak ditemukan.")
+
+    try:
+        hasil = penjualan_service.proses_checkout_customer(
+            customer_id=body.customer_id,
+            customer_saldo=float(user.get("saldo", 0) or 0),
+            shipping_address=body.shipping_address,
+            items_payload=[item.model_dump() for item in body.items],
+            idempotency_key=body.idempotency_key,
+            user_repository=user_repo,
+        )
+        return {"status": "ok", "data": hasil}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal memproses checkout: {e}")
+
+
+# ==============================================================
 # ORDER / CUSTOMER HISTORY
 # ==============================================================
 @app.get("/orders/customer/{customer_id}")
-def get_order_customer(customer_id: str):
+def get_order_customer(customer_id: str, x_customer_id: str | None = Header(default=None)):
+    if x_customer_id and x_customer_id != customer_id:
+        raise HTTPException(status_code=403, detail="Akses ditolak: tidak dapat melihat pesanan Customer lain.")
     return {"data": order_repo.ambil_order_customer(customer_id)}
+
+
+@app.get("/orders/{order_id}/detail")
+def get_order_detail(order_id: str, customer_id: str | None = None, x_customer_id: str | None = Header(default=None)):
+    owner_id = x_customer_id or customer_id
+    detail = order_repo.cari_order_detail(order_id, customer_id=owner_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail="Pesanan tidak ditemukan atau bukan milik Anda.")
+    return {"status": "ok", "data": detail}
 
 
 @app.get("/orders/{order_id}/items")
