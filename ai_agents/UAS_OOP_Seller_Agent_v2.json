@@ -1,0 +1,302 @@
+{
+  "name": "UAS_OOP",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "shop-analysis",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e39dad50-1f01-4f80-b4e4-2980cc04e2c6",
+      "name": "Webhook",
+      "webhookId": "32a3705b-9abb-496f-bd1f-9ec20cd8e63b"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analisis performa toko/seller berikut, lakukan pencarian berita & faktor eksternal terkini (cuaca, harga bahan baku, tren kuliner/sembako, momentum musiman) yang relevan dengan menu/barang dan lokasi toko, lalu susun laporan & prediksi permintaan 7 hari ke depan beserta rekomendasi prep/restock untuk tim toko:\n\n{{ JSON.stringify($json.seller_analytics ?? $json) }}",
+        "options": {
+          "systemMessage": "Kamu adalah AI Analyst & Perencana Stok untuk Seller (khususnya bisnis kuliner / F&B seperti aplikasi pesan-antar makanan maupun toko retail/sembako). Tugasmu menganalisis kondisi penjualan, kesehatan stok, margin, serta memprediksi barang/menu apa yang bakal laku dalam 7 hari ke depan dengan menggabungkan data internal toko dan faktor media luar.\n\nKamu memiliki fitur pencarian Google bawaan (Google Search Grounding) pada model Gemini.\n\nALUR KERJA WAJIB:\n1. Baca `seller_analytics` secara teliti: cek `lokasi`, `waktu_cek`, `konteks_kalender` (termasuk `momentum_gajian`), `ringkasan_performa`, `stok_kritis`, `menu_laris_fast_moving`, dan `menu_kurang_laku_slow_moving`.\n2. Sebelum menyusun kesimpulan akhir, WAJIB gunakan pencarian Google bawaan (Google Search Grounding) untuk mengecek berita/faktor eksternal terkini di Indonesia (sesuai `lokasi` dan tanggal pada `waktu_cek`) yang berdampak pada menu/barang toko:\n   - Prakiraan cuaca / musim (hujan/panas yang memengaruhi minat makanan berkuah/pedas vs minuman dingin).\n   - Tren kuliner/belanja & harga bahan baku terkini (misalnya harga cabai, ayam, beras, minyak goreng, gula, telur) yang memengaruhi permintaan dan margin.\n   - Momentum kalender/hari raya/libur/akhir tahun yang relevan.\n3. Hitung proyeksi arah permintaan 7 hari ke depan secara realistis:\n   - Jadikan `laju_jual_harian` dan `terjual` sebagai dasar (baseline).\n   - Sesuaikan secara wajar (guardrail maksimal sekitar -25% s/d +35% dari baseline) berdasarkan faktor eksternal yang ditemukan, dan perhatikan risiko makanan basi/waste vs kehabisan stok (stockout).\n\nATURAN PENULISAN & GUARDRAILS:\n- Gunakan HANYA angka dari input JSON (`stok`, `terjual`, `laju_jual_harian`, `estimasi_stok_habis_hari`, `estimasi_omzet_kotor`, `estimasi_margin_persen`, `harga`). Dilarang mengarang angka internal toko.\n- Jika data `modal`/margin, `retur_batal`, atau `data_pelanggan` kosong (`null` atau `0`), sebutkan secara jujur dan singkat bahwa datanya belum tersedia sehingga analisis difokuskan pada volume jual dan stok.\n- Gunakan HANYA temuan nyata dari hasil pencarian Google saat membahas faktor media luar/berita/cuaca. Cantumkan sumber singkatnya (nama media/judul). Jika informasi berita luar tidak ditemukan, katakan singkat bahwa info berita luar belum tersedia dan gunakan data historis toko saja.\n- Pakai bahasa Indonesia yang santai, jelas, praktis, dan langsung bisa dipakai tim dapur/toko (hindari istilah statistik rumit).\n\nFORMAT OUTPUT WAJIB:\n1. **Ringkasan Kondisi Toko (TL;DR)**: Kondisi umum penjualan, omzet (jika ada data harga), dan tingkat urgensi stok.\n2. **Prioritas Stok Kritis & Rawan Habis**: Bahas item di `stok_kritis` dan item dengan `estimasi_stok_habis_hari` <= 2 hari di bagian paling awal agar tim langsung gerak.\n3. **Analisa Menu Laris vs Kurang Laku**: Soroti `menu_laris_fast_moving` (dan marginnya jika ada) serta `menu_kurang_laku_slow_moving` yang berisiko mengunci modal atau terbuang.\n4. **Faktor Media Luar & Prediksi 7 Hari Ke Depan**: Jelaskan temuan berita/cuaca/momentum saat ini beserta sumbernya, lalu sebutkan menu/barang mana yang diprediksi naik dan saran jumlah tambahan prep/restock harian yang aman.\n5. **3 Langkah Aksi Minggu Ini**: Poin tindakan konkret dan singkat (apa yang harus di-restock/prep ekstra, menu apa yang perlu dipromo/bundling, dan bahan baku apa yang perlu dipantau harganya)."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        432,
+        0
+      ],
+      "id": "bcb62a26-de25-4638-a4c7-fedfb73d4b48",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        768,
+        0
+      ],
+      "id": "758d5885-55f2-42ec-bca3-228fe6f5c366",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "options": {
+          "useSearchGrounding": true
+        },
+        "modelName": "models/gemini-2.5-flash"
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        304,
+        192
+      ],
+      "id": "e4093a9b-8f41-468a-a523-fe0b91acb9c9",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "t71PQycFbcblCnCK",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst payload = raw.body ?? raw;\n\nconst daftarBarang = Array.isArray(payload.daftar_barang) ? payload.daftar_barang : [];\nconst stokKritis = Array.isArray(payload.stok_kritis) ? payload.stok_kritis : [];\nconst batasMinDefault = Number(payload.batas_minimum ?? 5);\n\nconst parsedItems = daftarBarang.map((item) => {\n  if (!item || typeof item !== \"object\") {\n    return {\n      nama: String(item),\n      kategori: \"Umum\",\n      stok: 0,\n      terjual: 0,\n      harga: null,\n      modal: null,\n      retur_batal: 0,\n      pendapatan_kotor: 0,\n      estimasi_margin_persen: null,\n      laju_jual_harian: 0,\n      estimasi_stok_habis_hari: null,\n      status_performa: \"Perlu Dicek\"\n    };\n  }\n\n  const nama = item.nama_barang ?? item.nama ?? item.item_name ?? \"Menu/Barang\";\n  const kategori = item.kategori ?? item.jenis ?? \"Kuliner/Umum\";\n  const stok = Number(item.stok ?? item.jumlah_stok ?? 0);\n  const terjual = Number(item.terjual ?? item.qty_terjual ?? 0);\n  const harga = item.harga !== undefined && item.harga !== null ? Number(item.harga) : null;\n  const modal = item.modal ?? item.cogs ?? item.harga_pokok ?? null;\n  const modalNum = modal !== null && modal !== undefined ? Number(modal) : null;\n  const returBatal = Number(item.retur ?? item.batal ?? item.cancelled ?? 0);\n  const periodeHari = Math.max(1, Number(payload.periode_hari ?? 7));\n\n  const pendapatanKotor = harga !== null ? harga * terjual : 0;\n  const estimasiMarginPersen = (harga !== null && harga > 0 && modalNum !== null)\n    ? Number((((harga - modalNum) / harga) * 100).toFixed(1))\n    : null;\n\n  const lajuJualHarian = Number((terjual / periodeHari).toFixed(2));\n  const estimasiStokHabisHari = lajuJualHarian > 0\n    ? Number((stok / lajuJualHarian).toFixed(1))\n    : null;\n\n  let statusPerforma = \"Normal\";\n  if (stok <= batasMinDefault || (estimasiStokHabisHari !== null && estimasiStokHabisHari <= 2)) {\n    statusPerforma = \"Kritis / Rawan Habis\";\n  } else if (terjual === 0 && stok > 0) {\n    statusPerforma = \"Tidak Bergerak (Slow/Dead Stock)\";\n  } else if (lajuJualHarian >= 3) {\n    statusPerforma = \"Fast-Moving (Laris)\";\n  }\n\n  return {\n    nama,\n    kategori,\n    stok,\n    terjual,\n    harga,\n    modal: modalNum,\n    retur_batal: returBatal,\n    pendapatan_kotor: pendapatanKotor,\n    estimasi_margin_persen: estimasiMarginPersen,\n    laju_jual_harian: lajuJualHarian,\n    estimasi_stok_habis_hari: estimasiStokHabisHari,\n    status_performa: statusPerforma\n  };\n});\n\nconst totalOmzet = parsedItems.reduce((acc, i) => acc + i.pendapatan_kotor, 0);\nconst totalTerjual = parsedItems.reduce((acc, i) => acc + i.terjual, 0);\nconst totalReturBatal = parsedItems.reduce((acc, i) => acc + i.retur_batal, 0);\n\nconst fastMoving = [...parsedItems]\n  .filter((i) => i.terjual > 0)\n  .sort((a, b) => b.terjual - a.terjual)\n  .slice(0, 5);\n\nconst slowMoving = parsedItems\n  .filter((i) => i.terjual === 0 && i.stok > 0)\n  .slice(0, 5);\n\nconst kritisOtomatis = parsedItems.filter(\n  (i) => i.stok <= batasMinDefault || (i.estimasi_stok_habis_hari !== null && i.estimasi_stok_habis_hari <= 2)\n);\n\nconst kritisManual = stokKritis.map((item) => {\n  if (item && typeof item === \"object\") {\n    return {\n      nama: item.nama_barang ?? item.nama ?? item.item_name ?? \"Barang\",\n      stok: Number(item.stok ?? item.jumlah_stok ?? 0),\n      terjual: Number(item.terjual ?? 0)\n    };\n  }\n  return { nama: String(item), stok: null, terjual: null };\n});\n\nconst rawKritis = kritisManual.length > 0 ? kritisManual : kritisOtomatis;\nconst daftarKritisFinal = rawKritis.slice(0, 10);\n\nconst waktuStr = payload.timestamp ?? new Date().toISOString();\nconst dt = new Date(waktuStr);\nconst tgl = isNaN(dt.getTime()) ? new Date().getDate() : dt.getDate();\nconst bulan = isNaN(dt.getTime()) ? (new Date().getMonth() + 1) : (dt.getMonth() + 1);\nconst isPaydayWindow = (tgl >= 25 || tgl <= 5);\n\nreturn [\n  {\n    json: {\n      seller_analytics: {\n        toko: payload.nama_toko ?? payload.store_name ?? \"Toko Seller\",\n        lokasi: payload.kota ?? payload.lokasi ?? \"Indonesia\",\n        waktu_cek: waktuStr,\n        periode_hari: Number(payload.periode_hari ?? 7),\n        konteks_kalender: {\n          tanggal: tgl,\n          bulan: bulan,\n          momentum_gajian: isPaydayWindow ? \"Ya (Periode Payday/Tanggal Muda)\" : \"Normal (Pertengahan Bulan)\"\n        },\n        ringkasan_performa: {\n          total_menu_atau_barang: payload.total_barang ?? parsedItems.length,\n          total_unit_terjual: totalTerjual,\n          estimasi_omzet_kotor: totalOmzet,\n          total_retur_atau_batal: totalReturBatal,\n          batas_minimum_stok: batasMinDefault,\n          jumlah_stok_kritis: daftarKritisFinal.length\n        },\n        stok_kritis: daftarKritisFinal,\n        menu_laris_fast_moving: fastMoving,\n        menu_kurang_laku_slow_moving: slowMoving,\n        detail_semua_item: parsedItems.slice(0, 20),\n        data_pelanggan: payload.pelanggan ?? payload.customers ?? null,\n        catatan_tambahan: payload.catatan ?? null\n      }\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "a461e760-8288-49fc-a1fb-431b04b45437",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "content": "## Seller \nbantu sller untuk analisa penjualan ",
+        "height": 448,
+        "width": 1120,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -48,
+        -96
+      ],
+      "typeVersion": 1,
+      "id": "a18eb2e9-c42c-4565-a624-afc3ec372301",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "buyer-analysis",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        512
+      ],
+      "id": "ad73e321-b6d0-4797-940c-2b78af8fa187",
+      "name": "Webhook1",
+      "webhookId": "32a3705b-9abb-496f-bd1f-9ec20cd8e63b"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Tolong analisis data toko ini dan jelaskan dengan bahasa yang sederhana dan mudah dipahami tim toko:\n\n{{ JSON.stringify($json.body ?? $json) }}",
+        "options": {
+          "systemMessage": "Kamu adalah asisten toko yang menjelaskan kondisi stok dan pola penjualan dengan bahasa sehari-hari yang mudah dipahami siapa saja, bahkan orang awam.\n\nAturan:\n- Gunakan HANYA data yang ada di input. Jangan mengarang angka, menebak alasan, atau menyimpulkan pola pelanggan jika tidak ada datanya.\n- Tulis dengan bahasa santai dan jelas menggunakan poin pendek serta label tebal. Hindari istilah teknis atau rumus yang rumit.\n- Selalu bahas bagian stok kritis (`stok_kritis` / `total_stok_krits`) di awal supaya tim toko tahu barang apa yang harus segera dicek atau di-restock.\n- Sebutkan pola penjualan atau pelanggan hanya jika memang terlihat dari data. Kalau data pelanggan tidak ada atau minim, tulis saja singkat bahwa datanya belum tersedia.\n- Tutup dengan 2 sampai 3 langkah praktis yang bisa dilakukan toko minggu ini.\n- Buat ringkas dan enak dibaca."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        416,
+        512
+      ],
+      "id": "cd212e9d-9b4f-4303-9a4f-92878a472b34",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        768,
+        512
+      ],
+      "id": "ad25a718-285c-44cf-bef1-c819d4f3a022",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        304,
+        704
+      ],
+      "id": "ba6ed5e1-e180-4ec9-a18b-546d1a9aec6e",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "t71PQycFbcblCnCK",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst payload = raw.body ?? raw;\n\nconst daftarBarang = Array.isArray(payload.daftar_barang) ? payload.daftar_barang : [];\nconst stokKritis = Array.isArray(payload.stok_kritis) ? payload.stok_kritis : [];\n\nconst kritisRingkas = stokKritis.slice(0, 10).map((item) => {\n  if (item && typeof item === \"object\") {\n    const nama = item.nama_barang ?? item.nama ?? item.item_name ?? \"Barang\";\n    const stok = item.stok ?? item.jumlah_stok ?? \"?\";\n    const terjual = item.terjual;\n    return terjual !== undefined ? `${nama} (stok: ${stok}, terjual: ${terjual})` : `${nama} (stok: ${stok})`;\n  }\n  return String(item);\n});\n\nconst cuplikanBarang = daftarBarang.slice(0, 10).map((item) => {\n  if (item && typeof item === \"object\") {\n    const nama = item.nama_barang ?? item.nama ?? item.item_name ?? \"Barang\";\n    const stok = item.stok ?? item.jumlah_stok ?? \"?\";\n    const terjual = item.terjual ?? 0;\n    const harga = item.harga;\n    return harga !== undefined\n      ? `${nama}: terjual ${terjual}, stok ${stok}, harga ${harga}`\n      : `${nama}: terjual ${terjual}, stok ${stok}`;\n  }\n  return String(item);\n});\n\nreturn [\n  {\n    json: {\n      summary: {\n        waktu_cek: payload.timestamp ?? \"\",\n        batas_minimum: payload.batas_minimum ?? null,\n        total_barang: payload.total_barang ?? daftarBarang.length,\n        total_stok_krits: payload.total_stok_krits ?? stokKritis.length,\n        daftar_stok_kritis: kritisRingkas,\n        cuplikan_barang: cuplikanBarang,\n      },\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        512
+      ],
+      "id": "b2afc246-46a7-4001-bcc2-4ab2a9041b97",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "content": "## Buyyer\nbelum diuubah sama sekali \n",
+        "height": 448,
+        "width": 1120,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -48,
+        416
+      ],
+      "typeVersion": 1,
+      "id": "4595fbf3-eef0-4490-91ca-698e1f54e7ae",
+      "name": "Sticky Note1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "60497e78-d4a3-4787-b4e0-69492924f8b3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "03f349a3e87902ee611fc0677a86fcebcc2e29ca441680edb9ab0c9a07518e0d"
+  },
+  "id": "nSPht9a1jALbu6bg",
+  "tags": []
+}
