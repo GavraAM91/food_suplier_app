@@ -16,13 +16,14 @@ class OrderRepository:
         discount_amount: float = 0,
         total_amount: float = 0,
         status: str = "pending",
+        shipping_address: str = "",
     ) -> int:
         query = """
             INSERT INTO orders (
                 order_id, order_code, customer_id, supplier_id,
-                subtotal_amount, discount_amount, total_amount, status
+                subtotal_amount, discount_amount, total_amount, status, shipping_address
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
         return DB.execute(
             query,
@@ -35,6 +36,7 @@ class OrderRepository:
                 discount_amount,
                 total_amount,
                 status,
+                shipping_address,
             ),
         )
 
@@ -139,6 +141,16 @@ class OrderRepository:
     def ambil_order_customer(self, customer_id: str) -> list[dict]:
         query = "SELECT * FROM orders WHERE customer_id = %s ORDER BY ordered_at DESC"
         return DB.select(query, (customer_id,))
+
+    # detail gabungan order + item dengan opsional verifikasi pemilik
+    def cari_order_detail(self, order_id: str, customer_id: str | None = None) -> dict | None:
+        order = self.cari_order_by_id(order_id)
+        if not order:
+            return None
+        if customer_id and str(order.get("customer_id")) != str(customer_id):
+            return None
+        items = self.ambil_item_order(order_id)
+        return {**order, "items": items}
 
     # update status pesanan
     def update_status_order(self, order_id: str, status: str) -> int:
