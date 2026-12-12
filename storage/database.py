@@ -1,7 +1,13 @@
 import os
-import psycopg2 as pdb
-from psycopg2.extras import RealDictCursor
+from contextlib import contextmanager
 from dotenv import load_dotenv
+
+try:
+    import psycopg2 as pdb
+    from psycopg2.extras import RealDictCursor
+except ImportError:
+    pdb = None
+    RealDictCursor = None
 
 load_dotenv()
 
@@ -16,8 +22,35 @@ class Database:
     }
 
     @classmethod
+    def is_available(cls) -> bool:
+        if pdb is None:
+            return False
+        try:
+            conn = cls.connect()
+            conn.close()
+            return True
+        except Exception:
+            return False
+
+    @classmethod
     def connect(cls):
+        if pdb is None:
+            raise ConnectionError("Driver psycopg2 belum terinstal.")
         return pdb.connect(**cls.CONFIG)
+
+    @classmethod
+    @contextmanager
+    def transaction(cls):
+        conn = cls.connect()
+        try:
+            with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                yield conn, cursor
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     @classmethod
     def select(cls, query: str, params: tuple = ()) -> list[dict]:
