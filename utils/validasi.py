@@ -4,6 +4,11 @@ def validasi_email(email):
         raise ValueError("Email tidak boleh kosong")
     if len(email) < 5:
         raise ValueError("Format email tidak valid")
+    if "@" not in email:
+        raise ValueError("Format email tidak valid, harus mengandung '@'")
+    bagian = email.split("@")
+    if len(bagian) != 2 or not bagian[0] or "." not in bagian[1]:
+        raise ValueError("Format email tidak valid")
     return True
 
 

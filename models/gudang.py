@@ -1,8 +1,16 @@
 class Gudang:
-    def __init__(self, id_gudang, nama_gudang):
+    def __init__(self, id_gudang, nama_gudang, supplier_id=None, address="", phone="", capacity=None):
         self.id_gudang = id_gudang
         self.nama_gudang = nama_gudang
+        self.supplier_id = supplier_id
+        self.address = address
+        self.phone = phone
+        self.capacity = capacity
         self.daftar_barang = []
+
+    @property
+    def warehouse_name(self):
+        return self.nama_gudang
 
     def tambah_barang(self, barang):
         self.daftar_barang.append(barang)

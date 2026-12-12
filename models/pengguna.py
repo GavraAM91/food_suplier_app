@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-ROLE_VALID = ["Seller", "Customer", "admin"]
+ROLE_VALID = ["customer", "admin", "seller", "supplier"]
 
 
 class Pengguna(ABC):
@@ -9,9 +9,10 @@ class Pengguna(ABC):
         self.email = email
         self.__password = password
 
-        if role not in ROLE_VALID:
+        role_norm = str(role).strip().lower()
+        if role_norm not in ROLE_VALID:
             raise ValueError(f"Role tidak valid. Pilih salah satu: {ROLE_VALID}")
-        self.role = role
+        self.role = role_norm
 
     # email
     @property

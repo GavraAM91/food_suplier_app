@@ -1,0 +1,146 @@
+from storage.database import Database as DB
+
+
+class OrderRepository:
+    def __init__(self):
+        pass
+
+    # buat order baru
+    def tambah_order(
+        self,
+        order_id: str,
+        order_code: str,
+        customer_id: str,
+        supplier_id: str,
+        subtotal_amount: float,
+        discount_amount: float = 0,
+        total_amount: float = 0,
+        status: str = "pending",
+    ) -> int:
+        query = """
+            INSERT INTO orders (
+                order_id, order_code, customer_id, supplier_id,
+                subtotal_amount, discount_amount, total_amount, status
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        """
+        return DB.execute(
+            query,
+            (
+                order_id,
+                order_code,
+                customer_id,
+                supplier_id,
+                subtotal_amount,
+                discount_amount,
+                total_amount,
+                status,
+            ),
+        )
+
+    # tambah item pesanan
+    def tambah_order_item(
+        self,
+        order_item_id: str,
+        order_id: str,
+        product_id: str,
+        warehouse_id: str,
+        quantity: float,
+        unit_price_snapshot: float,
+        line_total: float,
+    ) -> int:
+        query = """
+            INSERT INTO order_items (
+                order_item_id, order_id, product_id, warehouse_id,
+                quantity, unit_price_snapshot, line_total
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """
+        return DB.execute(
+            query,
+            (
+                order_item_id,
+                order_id,
+                product_id,
+                warehouse_id,
+                quantity,
+                unit_price_snapshot,
+                line_total,
+            ),
+        )
+
+    # kurangi stok di tabel inventory
+    def kurangi_stok_inventory(self, product_id: str, warehouse_id: str, jumlah: float) -> int:
+        query = """
+            UPDATE inventory
+            SET stock_quantity = stock_quantity - %s,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE product_id = %s AND warehouse_id = %s AND stock_quantity >= %s
+        """
+        return DB.execute(query, (jumlah, product_id, warehouse_id, jumlah))
+
+    # catat mutasi stok (out_sale / in_restock / adjustment / expired_waste)
+    def catat_stock_movement(
+        self,
+        movement_id: str,
+        product_id: str,
+        warehouse_id: str,
+        order_id: str | None,
+        movement_type: str,
+        quantity_change: float,
+        balance_after: float,
+        notes: str = "",
+    ) -> int:
+        query = """
+            INSERT INTO stock_movements (
+                movement_id, product_id, warehouse_id, order_id,
+                movement_type, quantity_change, balance_after, notes
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        """
+        return DB.execute(
+            query,
+            (
+                movement_id,
+                product_id,
+                warehouse_id,
+                order_id,
+                movement_type,
+                quantity_change,
+                balance_after,
+                notes,
+            ),
+        )
+
+    # simpan struk penjualan
+    def simpan_struk(self, receipt_id: str, order_id: str, receipt_number: str, receipt_content: str) -> int:
+        query = """
+            INSERT INTO sales_receipts (receipt_id, order_id, receipt_number, receipt_content)
+            VALUES (%s, %s, %s, %s)
+        """
+        return DB.execute(query, (receipt_id, order_id, receipt_number, receipt_content))
+
+    # cari order by id
+    def cari_order_by_id(self, order_id: str) -> dict | None:
+        query = "SELECT * FROM orders WHERE order_id = %s"
+        return DB.select_one(query, (order_id,))
+
+    # ambil semua item dalam 1 order
+    def ambil_item_order(self, order_id: str) -> list[dict]:
+        query = """
+            SELECT oi.*, p.product_name, p.unit
+            FROM order_items oi
+            INNER JOIN products p ON oi.product_id = p.product_id
+            WHERE oi.order_id = %s
+        """
+        return DB.select(query, (order_id,))
+
+    # riwayat pesanan milik customer
+    def ambil_order_customer(self, customer_id: str) -> list[dict]:
+        query = "SELECT * FROM orders WHERE customer_id = %s ORDER BY ordered_at DESC"
+        return DB.select(query, (customer_id,))
+
+    # update status pesanan
+    def update_status_order(self, order_id: str, status: str) -> int:
+        query = "UPDATE orders SET status = %s WHERE order_id = %s"
+        return DB.execute(query, (status, order_id))
