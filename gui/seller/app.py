@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import sys
-import os
-
+import os  
+    
 # Pastikan root project ada di sys.path (supaya "import models", "import interface" jalan)
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".." ))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 

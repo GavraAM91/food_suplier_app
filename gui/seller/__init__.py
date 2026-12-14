@@ -4,7 +4,6 @@ __all__ = [
     "BackendBridge",
 ]
 
-
 def __getattr__(name):
     if name in ("COLORS", "format_rupiah"):
         from gui.seller.theme import COLORS, format_rupiah

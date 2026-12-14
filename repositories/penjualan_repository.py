@@ -3,19 +3,13 @@ from storage.database import Database
 
 
 class PenjualanRepository:
-    """SIR INI KABARI YAK KALAU JADI DB NYA BIAR KAK SESUAIKAN QUERY NYA"""
-    
     QUERY_RIWAYAT_TRANSAKSI = """
-        SELECT
-            p.tanggal_transaksi AS tanggal_transaksi,
-            ip.kode_barang      AS kode_barang,
-            b.nama_barang       AS nama_barang,
-            ip.jumlah_dipesan   AS jumlah_dipesan,
-            ip.subtotal         AS subtotal
-        FROM item_pesanan ip
-        JOIN pesanan p ON ip.id_pesanan = p.id_pesanan
-        JOIN barang b  ON ip.kode_barang = b.kode_barang
-        ORDER BY p.tanggal_transaksi ASC;
+        SELECT 
+            o.ordered_at, o.order_code, o.customer_i, o.total_amount, oi.quantity, oi.product_id, p.product_name
+            FROM orders o 
+            JOIN order_items oi ON o.order_id = oi.order_id
+            JOIN products p ON p.product_id = oi.product_id
+            ORDER BY o.ordered_at ASC;
     """
 
     def __init__(self, csv_storage: CSVStorage | None = None):
