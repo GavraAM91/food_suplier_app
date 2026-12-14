@@ -144,3 +144,27 @@ class OrderRepository:
     def update_status_order(self, order_id: str, status: str) -> int:
         query = "UPDATE orders SET status = %s WHERE order_id = %s"
         return DB.execute(query, (status, order_id))
+
+    # total barang terjual per produk (opsional filter N hari terakhir)
+    def ambil_total_terjual_per_produk(self, hari: int | None = None) -> dict[str, float]:
+        if hari is not None and hari > 0:
+            query = """
+                SELECT oi.product_id, COALESCE(SUM(oi.quantity), 0) AS total_terjual
+                FROM order_items oi
+                INNER JOIN orders o ON oi.order_id = o.order_id
+                WHERE o.status != 'cancelled'
+                  AND o.ordered_at >= CURRENT_TIMESTAMP - (%s * INTERVAL '1 day')
+                GROUP BY oi.product_id
+            """
+            rows = DB.select(query, (hari,))
+        else:
+            query = """
+                SELECT oi.product_id, COALESCE(SUM(oi.quantity), 0) AS total_terjual
+                FROM order_items oi
+                INNER JOIN orders o ON oi.order_id = o.order_id
+                WHERE o.status != 'cancelled'
+                GROUP BY oi.product_id
+            """
+            rows = DB.select(query)
+
+        return {row["product_id"]: float(row["total_terjual"]) for row in rows}
