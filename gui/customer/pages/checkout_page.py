@@ -28,9 +28,9 @@ class CheckoutPage(ctk.CTkFrame):
 
     def refresh(self, **_kwargs):
         self._checkout_in_flight = False
-        self._current_idempotency_key = uuid.uuid4().hex
-        if not self.shell.state.profile:
-            self.shell.load_profile()
+
+        if self._current_idempotency_key is None:
+            self._current_idempotency_key = uuid.uuid4().hex
 
         for w in self.scroll.winfo_children():
             w.destroy()
@@ -233,6 +233,10 @@ class CheckoutPage(ctk.CTkFrame):
             self.shell.state.last_checkout_result = res["data"]
             self.shell.state.clear_cart()
             self.shell.state.order_shipping_address = ""
+
+            # Reset kunci hanya setelah transaksi berhasil.
+            self._current_idempotency_key = None
+
             self.shell.load_profile()
             self.shell.show_toast("Pesanan berhasil dibuat!", kind="success")
             self.shell.navigation.navigate("purchase_result", order=res["data"])
