@@ -50,6 +50,7 @@ def agregasi_pemasukan_harian(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def agregasi_qty_barang_harian(df: pd.DataFrame, kode_barang: str) -> tuple[pd.DataFrame, str]:
+    
     kode_target = str(kode_barang).strip()
     df_barang = df[df["kode_barang"] == kode_target]
 
@@ -59,6 +60,7 @@ def agregasi_qty_barang_harian(df: pd.DataFrame, kode_barang: str) -> tuple[pd.D
     nama_barang = df_barang["nama_barang"].iloc[-1]
     harian = df_barang.groupby("tanggal", as_index=False)["jumlah_dipesan"].sum()
 
+    # Gunakan rentang tanggal global dataset agar hari tanpa penjualan barang tercatat 0
     rentang_penuh = pd.date_range(df["tanggal"].min(), df["tanggal"].max(), freq="D")
     harian = (
         harian.set_index("tanggal")

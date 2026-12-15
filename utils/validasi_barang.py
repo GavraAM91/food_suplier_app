@@ -6,7 +6,7 @@ def validasi_kode(kode):
         raise ValueError("kode barang minimal 3 character")
     return True
 
-# validasi nama
+# validasi nama barang
 def validasi_nama(nama_barang):
     if not nama_barang or not str(nama_barang).strip():
         raise ValueError("nama barang anda tidak valid!")
