@@ -6,6 +6,7 @@ from pydantic import BaseModel
 load_dotenv()
 
 from api.customer_routes import create_customer_router
+from api.schemas import BarangBaruRequest, UpdateBarangRequest
 from models import BarangMentah, BarangJadi, Gudang
 from repositories import InventarisRepository, UserRepository, OrderRepository
 from services import (
@@ -49,25 +50,6 @@ class LoginRequest(BaseModel):
     password: str
 
 
-class BarangBaruRequest(BaseModel):
-    kode: str
-    nama: str
-    harga: float
-    stok: float
-    jenis: str = "bahan_mentah"  # bahan_mentah | bahan_jadi
-    satuan: str = "pcs"
-    tanggal_jadi: str = ""
-    tanggal_kadaluarsa: str = ""
-    warehouse_id: str
-    supplier_id: str
-
-
-class UpdateBarangRequest(BaseModel):
-    nama: str
-    harga: float
-    stok: float
-
-
 class RekomendasiMasuk(BaseModel):
     ringkasan: str = ""
     rekomendasi: str
@@ -88,7 +70,7 @@ from api.barang_routes import create_barang_router
 from api.order_routes import create_order_router
 from api.n8n_routes import create_n8n_router
 app.include_router(create_auth_router(auth_service, SignupRequest, LoginRequest))
-app.include_router(create_barang_router(inventaris_service, inventaris_repo, BarangBaruRequest, UpdateBarangRequest))
+app.include_router(create_barang_router(inventaris_service, inventaris_repo))
 app.include_router(create_order_router(order_repo, penjualan_service))
 app.include_router(create_n8n_router(ai_service, RekomendasiMasuk, TriggerN8nRequest))
 app.include_router(create_customer_router(user_repo))
