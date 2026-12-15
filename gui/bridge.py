@@ -346,6 +346,140 @@ class SharedBridge:
         if self.mode == "http_api":
             return self._http_request("POST", "/orders/checkout", json_body=body)
 
+
+        # Checkout lokal: digunakan ketika PostgreSQL tidak aktif.
+        if self.mode != "postgresql":
+            prof_res = self.get_customer_profile()
+
+            if not prof_res["ok"] or not prof_res["data"]:
+                return {
+                    "ok": False,
+                    "message": "Profil Customer tidak ditemukan.",
+                    "data": None,
+                }
+
+            if not body["shipping_address"] or not body["items"]:
+                return {
+                    "ok": False,
+                    "message": "Alamat atau keranjang masih kosong.",
+                    "data": None,
+                }
+
+            profile = prof_res["data"]
+            orders = self.json_storage.baca(
+                "customer_orders.json", default=[]
+            )
+
+            if not isinstance(orders, list):
+                orders = []
+
+            # Cegah transaksi lokal tercatat dua kali.
+            for order in orders:
+                if (
+                    order.get("customer_id") == self.customer_id
+                    and order.get("idempotency_key")
+                    == body["idempotency_key"]
+                ):
+                    return {
+                        "ok": True,
+                        "message": "Pesanan sudah pernah diproses.",
+                        "data": order,
+                    }
+
+            # Validasi seluruh produk sebelum stok dikurangi.
+            detail_items = []
+            total = 0
+
+            for item in body["items"]:
+                kode = str(item.get("kode", "")).strip()
+                jumlah = float(item.get("jumlah", 0))
+
+                if not kode or jumlah <= 0:
+                    return {
+                        "ok": False,
+                        "message": "Jumlah atau kode produk tidak valid.",
+                        "data": None,
+                    }
+
+                barang = self.inventaris_repo.cari_barang_by_id(kode)
+
+                if not barang:
+                    return {
+                        "ok": False,
+                        "message": f"Produk {kode} tidak ditemukan.",
+                        "data": None,
+                    }
+
+                if barang.stok < jumlah:
+                    return {
+                        "ok": False,
+                        "message": f"Stok {barang.nama} tidak mencukupi.",
+                        "data": None,
+                    }
+
+                subtotal = float(barang.harga) * jumlah
+                total += subtotal
+
+                detail_items.append({
+                    "barang": barang,
+                    "kode": kode,
+                    "nama": barang.nama,
+                    "jumlah": jumlah,
+                    "harga": float(barang.harga),
+                    "subtotal": subtotal,
+                })
+
+            saldo = float(profile.get("saldo", 0) or 0)
+
+            if saldo < total:
+                return {
+                    "ok": False,
+                    "message": "Saldo Customer tidak mencukupi.",
+                    "data": None,
+                }
+
+            # Semua validasi lolos, baru kurangi stok.
+            for item in detail_items:
+                barang = item["barang"]
+                barang.kurangi_stok(item["jumlah"])
+                self.inventaris_repo.update_barang(barang)
+
+            profile["saldo"] = saldo - total
+            self.json_storage.simpan(
+                "customer_profile.json", profile
+            )
+
+            order_record = {
+                "order_id": "LOCAL-" + body["idempotency_key"][:12],
+                "order_code": "OCTA-" + body["idempotency_key"][:12].upper(),
+                "customer_id": self.customer_id,
+                "idempotency_key": body["idempotency_key"],
+                "status": "pending",
+                "ordered_at": format_tanggal_id(datetime.now()),
+                "shipping_address": body["shipping_address"],
+                "total_amount": total,
+                "sisa_saldo": profile["saldo"],
+                "items": [
+                    {
+                        "kode": item["kode"],
+                        "nama": item["nama"],
+                        "jumlah": item["jumlah"],
+                        "harga": item["harga"],
+                        "subtotal": item["subtotal"],
+                    }
+                    for item in detail_items
+                ],
+            }
+
+            orders.insert(0, order_record)
+            self.json_storage.simpan("customer_orders.json", orders)
+
+            return {
+                "ok": True,
+                "message": "Pesanan berhasil dibuat.",
+                "data": order_record,
+            }
+        
         prof_res = self.get_customer_profile()
         if not prof_res["ok"] or not prof_res["data"]:
             return {"ok": False, "message": "Gagal memverifikasi saldo akun Customer.", "data": None}
