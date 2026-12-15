@@ -318,9 +318,7 @@ class LayananPenjualan:
                         "Silakan periksa keranjang."
                     )
 
-                item_id = "OI" + str(
-                    datetime.now().timestamp()
-                ).replace(".", "")[-18:]
+                item_id = f"OI-{uuid.uuid4().hex[:16].upper()}"
 
                 cursor.execute(
                     """
