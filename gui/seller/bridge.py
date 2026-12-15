@@ -49,7 +49,13 @@ class BackendBridge:
         # In-memory store (selalu ada sebagai fallback & cache tampilan)
         self._inventaris: list[dict[str, Any]] = []
         self._riwayat: list[dict[str, Any]] = []
-        self.gudang = Gudang("G0001", "Gudang Pusat")
+        self.gudang = Gudang(
+            "G0001",
+            "Gudang Pusat",
+            supplier_id="SUP001",
+            address="Surabaya",
+            phone="081234567890",
+        )
 
         # Coba inisialisasi backend service
         self.repo = None
@@ -87,15 +93,15 @@ class BackendBridge:
         if self._inventaris:
             return
         contoh = [
-            {"kode": "B001", "nama": "Tepung Terigu", "jenis": "Bahan Mentah",
+            {"kode": "PR001", "nama": "Tepung Terigu", "jenis": "Bahan Mentah",
              "stok": 50, "harga": 12000, "kadaluarsa": "2026-12-01", "satuan": "kg"},
-            {"kode": "B002", "nama": "Gula Pasir", "jenis": "Bahan Mentah",
+            {"kode": "PR002", "nama": "Gula Pasir", "jenis": "Bahan Mentah",
              "stok": 30, "harga": 14000, "kadaluarsa": "2026-12-15", "satuan": "kg"},
-            {"kode": "B003", "nama": "Mentega", "jenis": "Bahan Mentah",
+            {"kode": "PR003", "nama": "Mentega", "jenis": "Bahan Mentah",
              "stok": 8, "harga": 18000, "kadaluarsa": "2026-11-20", "satuan": "kg"},
-            {"kode": "BJ01", "nama": "Roti Tawar", "jenis": "Bahan Jadi",
+            {"kode": "PR004", "nama": "Roti Tawar", "jenis": "Bahan Jadi",
              "stok": 20, "harga": 15000, "kadaluarsa": "2026-11-05", "satuan": "pcs"},
-            {"kode": "BJ02", "nama": "Kue Bolu", "jenis": "Bahan Jadi",
+            {"kode": "PR005", "nama": "Kue Bolu", "jenis": "Bahan Jadi",
              "stok": 5, "harga": 25000, "kadaluarsa": "2026-11-06", "satuan": "pcs"},
         ]
         self._inventaris = [dict(x) for x in contoh]

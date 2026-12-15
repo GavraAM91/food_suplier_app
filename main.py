@@ -12,22 +12,28 @@ def main():
 
     # Setup repository, gudang, dan supplier
     repo = InventarisRepository()
-    gudang = Gudang("G0001", "Gudang Pusat")
+    gudang = Gudang(
+        "G0001",
+        "Gudang Pusat",
+        supplier_id="SUP001",
+        address="Surabaya",
+        phone="081234567890",
+    )
     repo.tambah_gudang(gudang)
 
-    supplier = Supplier("S0001", "CV Sumber Makan", "cs@sumberpangan.com", "08111112222222", "Gresik")
+    supplier = Supplier("SUP001", "CV Sumber Makan", "cs@sumberpangan.com", "08111112222222", "Gresik")
     repo.tambah_supplier(supplier)
 
     # seller input barang
     inventaris_service = InventarisService(repo)
     inventaris_service.tambah_barang_baru(
-        gudang, BarangMentah("B001", "Tepung Terigu", 12000, 50, "2026-12-01", "kg")
+        gudang, BarangMentah("PR001", "Tepung Terigu", 12000, 50, "2026-12-01", "kg")
     )
     inventaris_service.tambah_barang_baru(
-        gudang, BarangMentah("B002", "Gula Pasir", 14000, 30, "2026-12-15", "kg")
+        gudang, BarangMentah("PR002", "Gula Pasir", 14000, 30, "2026-12-15", "kg")
     )
     inventaris_service.tambah_barang_baru(
-        gudang, BarangJadi("BJ01", "Roti Tawar", 15000, 20, "2026-11-01", "2026-11-05")
+        gudang, BarangJadi("PR003", "Roti Tawar", 15000, 20, "2026-11-01", "2026-11-05")
     )
 
     # contoh input salah -> otomatis ditolak validasi
@@ -38,9 +44,9 @@ def main():
 
     # customer
     customer = Customer("Leo", "LeoSukaBapak@gmail.com", "Sidoarjo", alamat="Jalan Pagesangan no.1", saldo=2000000)
-    pesanan = Pesanan("P0001", customer)
-    pesanan.tambah_item(ItemBarang("B001", "Tepung Terigu", 12000, 0, jumlah_dipesan=5))
-    pesanan.tambah_item(ItemBarang("BJ01", "Roti Tawar", 15000, 0, jumlah_dipesan=2))
+    pesanan = Pesanan("OR001", customer)
+    pesanan.tambah_item(ItemBarang("PR001", "Tepung Terigu", 12000, 0, jumlah_dipesan=5))
+    pesanan.tambah_item(ItemBarang("PR003", "Roti Tawar", 15000, 0, jumlah_dipesan=2))
 
     # proses penjualan
     layanan_penjualan = LayananPenjualan(repo)
