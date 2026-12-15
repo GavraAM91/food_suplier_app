@@ -257,9 +257,9 @@ class LayananPenjualan:
                 )
 
             # Buat ID yang sesuai dengan aturan tabel orders.
-            order_id = "OR" + str(datetime.now().timestamp()).replace(
-                ".", ""
-            )[-18:]
+            # ID harus tetap mengikuti constraint database:
+# OR diikuti angka minimal 3 digit.
+            order_id = f"OR{uuid.uuid4().int % (10**16):016d}"
 
             order_code = "OCTA-" + idempotency_key[:12].upper()
 
@@ -342,9 +342,7 @@ class LayananPenjualan:
                     ),
                 )
 
-                movement_id = "MV" + str(
-                    datetime.now().timestamp()
-                ).replace(".", "")[-18:]
+                movement_id = f"MV-{uuid.uuid4().hex[:16].upper()}"
 
                 cursor.execute(
                     """
