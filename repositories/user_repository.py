@@ -61,3 +61,22 @@ class UserRepository:
     def check_semua_pengguna(self) -> list[dict]:
         query = "SELECT user_id, name, email, role, address, phone, created_at FROM users ORDER BY created_at DESC"
         return DB.select(query)
+
+    # update profil customer (nama, email, phone) tanpa mengubah password
+    def update_profil(self, id_user: str, nama: str, email: str, phone: str) -> int:
+        query = """
+            UPDATE users
+            SET name = %s, email = %s, phone = %s
+            WHERE user_id = %s
+        """
+        return DB.execute(query, (nama, email, phone, id_user))
+
+    # update alamat akun customer
+    def update_alamat(self, id_user: str, address: str) -> int:
+        query = "UPDATE users SET address = %s WHERE user_id = %s"
+        return DB.execute(query, (address, id_user))
+
+    # update saldo customer (memerlukan kolom saldo pada tabel users)
+    def update_saldo(self, id_user: str, saldo_baru: float) -> int:
+        query = "UPDATE users SET saldo = %s WHERE user_id = %s"
+        return DB.execute(query, (saldo_baru, id_user))
