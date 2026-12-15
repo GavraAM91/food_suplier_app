@@ -192,3 +192,19 @@ CREATE TABLE sales_receipts (
         ON DELETE CASCADE
         ON UPDATE CASCADE
 );
+
+-- Saldo Customer
+ALTER TABLE users
+ADD COLUMN IF NOT EXISTS saldo NUMERIC(12, 2) NOT NULL DEFAULT 0;
+
+-- Alamat pengiriman pada transaksi
+ALTER TABLE orders
+ADD COLUMN IF NOT EXISTS shipping_address TEXT NOT NULL DEFAULT '';
+
+-- Kunci agar checkout yang terkirim ulang tidak membuat pesanan ganda
+ALTER TABLE orders
+ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(64);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_customer_idempotency
+ON orders (customer_id, idempotency_key)
+WHERE idempotency_key IS NOT NULL;
