@@ -88,7 +88,7 @@ from api.order_routes import create_order_router
 from api.n8n_routes import create_n8n_router
 app.include_router(create_auth_router(auth_service, SignupRequest, LoginRequest))
 app.include_router(create_barang_router(inventaris_service, inventaris_repo, BarangBaruRequest, UpdateBarangRequest))
-app.include_router(create_order_router(order_repo))
+app.include_router(create_order_router(order_repo, penjualan_service))
 app.include_router(create_n8n_router(ai_service, RekomendasiMasuk, TriggerN8nRequest))
 
 
