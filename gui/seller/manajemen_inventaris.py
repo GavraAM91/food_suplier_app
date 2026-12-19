@@ -157,6 +157,58 @@ class HalamanManajemenInventaris(ctk.CTkFrame):
                 font=ctk.CTkFont(size=11),
                 command=lambda k=item["kode"]: self._tambah_stok_dialog(k)
             ).pack(side="left", padx=2)
+            ctk.CTkButton(
+                aksi, text="Edit", width=50, height=26,
+                fg_color=COLORS["btn_blue"], hover_color=COLORS["btn_blue_hover"],
+                font=ctk.CTkFont(size=11),
+                command=lambda it=item: self._edit_barang_dialog(it)
+            ).pack(side="left", padx=2)
+
+    def _edit_barang_dialog(self, item: dict):
+        """Dialog edit nama, harga, stok, kadaluarsa."""
+        win = ctk.CTkToplevel(self)
+        win.title(f"Edit {item['kode']}")
+        win.geometry("360x320")
+        win.grab_set()
+
+        frm = ctk.CTkFrame(win, fg_color="transparent")
+        frm.pack(fill="both", expand=True, padx=16, pady=16)
+
+        fields = {}
+        for label, key, val in [
+            ("Nama", "nama", item.get("nama", "")),
+            ("Harga", "harga", str(item.get("harga", ""))),
+            ("Stok", "stok", str(item.get("stok", ""))),
+            ("Kadaluarsa (YYYY-MM-DD)", "kadaluarsa", str(item.get("kadaluarsa", ""))),
+        ]:
+            ctk.CTkLabel(frm, text=label, font=ctk.CTkFont(size=12, weight="bold")).pack(anchor="w")
+            e = ctk.CTkEntry(frm)
+            e.insert(0, val)
+            e.pack(fill="x", pady=(2, 8))
+            fields[key] = e
+
+        def simpan():
+            try:
+                harga = float(fields["harga"].get().strip())
+                stok = int(fields["stok"].get().strip())
+            except ValueError:
+                messagebox.showerror("Error", "Harga/stok tidak valid.")
+                return
+            ok, pesan = self.bridge.edit_barang(
+                kode=item["kode"],
+                nama=fields["nama"].get().strip(),
+                harga=harga,
+                stok=stok,
+                tanggal_kadaluarsa=fields["kadaluarsa"].get().strip(),
+            )
+            if ok:
+                messagebox.showinfo("Berhasil", pesan)
+                win.destroy()
+                self.refresh()
+            else:
+                messagebox.showerror("Gagal", pesan)
+
+        ctk.CTkButton(frm, text="Simpan Perubahan", fg_color=COLORS["btn_blue"], command=simpan).pack(fill="x", pady=8)
 
     def _simpan_barang(self):
         try:

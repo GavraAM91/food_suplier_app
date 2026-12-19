@@ -83,7 +83,7 @@ class ProfilePage(ctk.CTkFrame):
         s_inn.pack(fill="x", padx=14, pady=14)
 
         w_ic = ctk.CTkLabel(
-            s_inn, text="👛", width=40, height=40, corner_radius=12, fg_color="white", font=get_font(18)
+            s_inn, text="", width=40, height=40, corner_radius=12, fg_color="white", font=get_font(18)
         )
         w_ic.pack(side="left", padx=(0, 12))
         s_col = ctk.CTkFrame(s_inn, fg_color="transparent")

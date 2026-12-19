@@ -7,9 +7,12 @@ from gui.theme import COLORS, get_font
 class OrderHistoryPage(ctk.CTkFrame):
     """Halaman Riwayat Pesanan (sesuai Desain Halaman Pesanan - Riwayat Pesanan.png)."""
 
+    REFRESH_MS = 3000
+
     def __init__(self, parent, shell):
         super().__init__(parent, fg_color="transparent")
         self.shell = shell
+        self._job = None
 
         self.top_wrap = ctk.CTkFrame(self, fg_color="transparent")
         self.top_wrap.pack(fill="x", padx=10, pady=(4, 0))
@@ -17,6 +20,28 @@ class OrderHistoryPage(ctk.CTkFrame):
 
         self.scroll = ctk.CTkScrollableFrame(self, fg_color="transparent")
         self.scroll.pack(fill="both", expand=True, padx=10, pady=(4, 0))
+
+    def on_show(self, **kwargs):
+        self.refresh(**kwargs)
+        self._schedule()
+
+    def _schedule(self):
+        if self._job:
+            try:
+                self.after_cancel(self._job)
+            except Exception:
+                pass
+        if self.winfo_exists():
+            self._job = self.after(self.REFRESH_MS, self._tick)
+
+    def _tick(self):
+        if not self.winfo_exists():
+            return
+        # hanya auto-refresh jika halaman masih terlihat
+        try:
+            self.refresh()
+        finally:
+            self._schedule()
 
     def refresh(self, **_kwargs):
         for w in self.scroll.winfo_children():
@@ -62,7 +87,7 @@ class OrderHistoryPage(ctk.CTkFrame):
                 corner_radius=16,
             )
             card.pack(fill="x", padx=4, pady=16)
-            ctk.CTkLabel(card, text="📄  Belum Ada Pesanan", font=get_font(15, "bold"), text_color=COLORS["text_dark"]).pack(
+            ctk.CTkLabel(card, text="  Belum Ada Pesanan", font=get_font(15, "bold"), text_color=COLORS["text_dark"]).pack(
                 pady=(28, 6)
             )
             ctk.CTkLabel(

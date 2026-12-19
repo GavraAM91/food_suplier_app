@@ -33,17 +33,19 @@ from gui.seller.ringkasan_pendapatan import HalamanRingkasanPendapatan
 from gui.seller.laporan_kritis import HalamanLaporanKritis
 from gui.seller.manajemen_kadaluarsa import HalamanManajemenKadaluarsa
 from gui.seller.grafik_tren import HalamanGrafikTren
+from gui.seller.pesanan_masuk import HalamanPesananMasuk
 
 
 class FoodSupplierApp(ctk.CTk):
     MENUS = [
-        ("dashboard", "  Dashboard"),
-        ("pemesanan", "  Pemesanan"),
-        ("inventaris", "  Inventaris"),
-        ("pendapatan", "  Pendapatan"),
-        ("laporan", "  Stok Kritis"),
-        ("kadaluarsa", "  Kedaluwarsa"),
-        ("tren", "  Tren Penjualan"),
+        ("dashboard", "Dashboard"),
+        ("pesanan_masuk", "Pesanan Masuk"),
+        ("pemesanan", "Pemesanan"),
+        ("inventaris", "Inventaris"),
+        ("pendapatan", "Pendapatan"),
+        ("laporan", "Stok Kritis"),
+        ("kadaluarsa", "Kedaluwarsa"),
+        ("tren", "Tren Penjualan"),
     ]
 
     def __init__(self, bridge: BackendBridge | None = None):
@@ -72,7 +74,7 @@ class FoodSupplierApp(ctk.CTk):
 
         brand = ctk.CTkFrame(sidebar, fg_color="transparent")
         brand.pack(fill="x", padx=16, pady=(24, 20))
-        ctk.CTkLabel(brand, text="🍽️", font=ctk.CTkFont(size=36)).pack(anchor="w")
+        ctk.CTkLabel(brand, text="", font=ctk.CTkFont(size=36)).pack(anchor="w")
         ctk.CTkLabel(
             brand, text="Food Supplier",
             font=ctk.CTkFont(size=18, weight="bold"), text_color="white"
@@ -97,7 +99,7 @@ class FoodSupplierApp(ctk.CTk):
         bottom = ctk.CTkFrame(sidebar, fg_color="transparent")
         bottom.pack(side="bottom", fill="x", padx=16, pady=20)
         ctk.CTkLabel(
-            bottom, text=f"👤  {self.bridge.user_aktif.get('nama', 'User')}",
+            bottom, text=f"  {self.bridge.user_aktif.get('nama', 'User')}",
             font=ctk.CTkFont(size=13, weight="bold"), text_color="white"
         ).pack(anchor="w")
         ctk.CTkLabel(
@@ -136,6 +138,8 @@ class FoodSupplierApp(ctk.CTk):
     def _buat_halaman(self, key: str) -> ctk.CTkFrame:
         if key == "dashboard":
             return HalamanDashboard(self.konten, self.bridge, on_navigate=self.switch_menu)
+        if key == "pesanan_masuk":
+            return HalamanPesananMasuk(self.konten, self.bridge)
         if key == "pemesanan":
             return HalamanPemesanan(self.konten, self.bridge)
         if key == "inventaris":

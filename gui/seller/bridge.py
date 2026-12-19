@@ -475,5 +475,103 @@ class BackendBridge:
         }
 
 
+    def edit_barang(
+        self,
+        kode: str,
+        nama: str | None = None,
+        harga: float | None = None,
+        stok: int | None = None,
+        tanggal_kadaluarsa: str | None = None,
+    ) -> tuple[bool, str]:
+        """Edit data barang di inventaris (seller)."""
+        idx = self._cari_index(kode)
+        if idx is None:
+            return False, f"Barang {kode} tidak ditemukan."
+        item = self._inventaris[idx]
+        if nama is not None and str(nama).strip():
+            item["nama"] = str(nama).strip()
+        if harga is not None:
+            if float(harga) <= 0:
+                return False, "Harga harus > 0."
+            item["harga"] = float(harga)
+        if stok is not None:
+            if int(stok) < 0:
+                return False, "Stok tidak boleh negatif."
+            item["stok"] = int(stok)
+        if tanggal_kadaluarsa is not None and str(tanggal_kadaluarsa).strip():
+            item["kadaluarsa"] = str(tanggal_kadaluarsa).strip()
+
+        # Sinkron ke service/DB jika tersedia
+        if self.mode == "service" and self.inventaris_srv:
+            try:
+                barang = self.inventaris_srv.repository.cari_barang_by_id(kode)
+                if barang:
+                    barang.nama = item["nama"]
+                    barang.harga = item["harga"]
+                    barang.stok = item["stok"]
+                    if hasattr(barang, "tanggal_kadaluarsa"):
+                        barang.tanggal_kadaluarsa = item.get("kadaluarsa")
+                    self.inventaris_srv.update_barang(barang)
+            except Exception:
+                pass
+        return True, f"Barang '{item['nama']}' berhasil diperbarui."
+
+    def ambil_pesanan_masuk(self) -> list[dict]:
+        """Pesanan dari customer (shared store + fallback DB/API)."""
+        from gui.order_store import load_orders
+        from pathlib import Path
+        data_dir = Path(__file__).resolve().parents[2] / "data"
+        rows = load_orders(data_dir)
+        if rows:
+            return rows
+        # fallback PostgreSQL
+        try:
+            if getattr(self, "order_repo", None) is not None and hasattr(self.order_repo, "ambil_semua_order"):
+                return self.order_repo.ambil_semua_order() or []
+        except Exception:
+            pass
+        return []
+
+    def update_status_pesanan(self, order_id: str, status: str, note: str = "") -> tuple[bool, str]:
+        """
+        Acc / Pesanan di Antar / Tolak.
+        Sinkron: shared JSON (GUI realtime) + PostgreSQL bila ada.
+        """
+        from gui.order_store import update_status
+        from pathlib import Path
+        data_dir = Path(__file__).resolve().parents[2] / "data"
+
+        ok, msg, _ = update_status(order_id, status, folder=data_dir, note=note)
+
+        # sinkron DB jika repository tersedia
+        if ok:
+            try:
+                repo = getattr(self, "order_repo", None)
+                if repo is not None and hasattr(repo, "update_status_order"):
+                    repo.update_status_order(order_id, status)
+            except Exception:
+                pass
+            # opsional HTTP API
+            try:
+                api = getattr(self, "api_base_url", None) or getattr(self, "base_url", None)
+                if api:
+                    import json
+                    import urllib.request
+                    payload = json.dumps({"status": status, "note": note, "actor": "seller"}).encode("utf-8")
+                    req = urllib.request.Request(
+                        f"{str(api).rstrip('/')}/orders/{order_id}/status",
+                        data=payload,
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    urllib.request.urlopen(req, timeout=5)
+            except Exception:
+                pass
+
+        return ok, msg
+
+
 def format_rupiah(nominal: int | float) -> str:
+
+
     return f"Rp{int(nominal):,}".replace(",", ".")

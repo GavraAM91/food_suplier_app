@@ -58,7 +58,7 @@ class OrderSummaryDialog(CustomerDialogBase):
                 inn.pack(fill="x", padx=10, pady=8)
 
                 ic = ctk.CTkLabel(
-                    inn, text="📄", width=34, height=34, corner_radius=8, fg_color="white", font=get_font(15)
+                    inn, text="", width=34, height=34, corner_radius=8, fg_color="white", font=get_font(15)
                 )
                 ic.pack(side="left", padx=(0, 10))
 

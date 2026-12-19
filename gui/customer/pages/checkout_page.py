@@ -149,7 +149,7 @@ class CheckoutPage(ctk.CTkFrame):
         pi.pack(fill="x", padx=12, pady=12)
 
         ctk.CTkLabel(
-            pi, text="👛", width=36, height=36, corner_radius=10, fg_color=COLORS["primary_soft"], font=get_font(16)
+            pi, text="", width=36, height=36, corner_radius=10, fg_color=COLORS["primary_soft"], font=get_font(16)
         ).pack(side="left", padx=(0, 10))
         pt = ctk.CTkFrame(pi, fg_color="transparent")
         pt.pack(side="left", fill="x", expand=True)

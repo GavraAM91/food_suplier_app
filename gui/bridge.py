@@ -188,6 +188,11 @@ class SharedBridge:
             self.penjualan_service = LayananPenjualan(self.inventaris_repo)
 
     def _detect_local_or_db_mode(self) -> str:
+        # GUI standalone: prioritaskan local JSON agar login tidak nge-hang
+        # saat Postgres tidak siap. Set OCTA_FORCE_DB=1 untuk memaksa DB.
+        import os as _os
+        if _os.getenv("OCTA_FORCE_DB", "").strip() not in ("1", "true", "yes"):
+            return "local_service"
         if Database.is_available():
             try:
                 InventarisRepository().ambil_semua_barang()
@@ -473,6 +478,12 @@ class SharedBridge:
 
             orders.insert(0, order_record)
             self.json_storage.simpan("customer_orders.json", orders)
+            self.json_storage.simpan("shared_orders.json", orders)
+            try:
+                from gui.order_store import upsert_order
+                upsert_order(order_record, getattr(self, "folder_data", None))
+            except Exception:
+                pass
 
             return {
                 "ok": True,
@@ -522,34 +533,29 @@ class SharedBridge:
                 orders = []
             orders.insert(0, order_record)
             self.json_storage.simpan("customer_orders.json", orders)
+            self.json_storage.simpan("shared_orders.json", orders)
+            try:
+                from gui.order_store import upsert_order
+                upsert_order(order_record, getattr(self, "folder_data", None))
+            except Exception:
+                pass
 
         return {"ok": True, "message": "Pesanan berhasil dibuat.", "data": order_record}
 
     def get_customer_orders(self) -> dict:
         if self.mode == "http_api":
-            res = self._http_request("GET", f"/orders/customer/{self.customer_id}")
-            if not res["ok"]:
-                return res
-            raw = res["data"] if isinstance(res["data"], list) else []
-            return {"ok": True, "message": "OK", "data": raw}
+            return self._http_request("GET", f"/orders/customer/{self.customer_id}")
+        try:
+            from gui.order_store import load_orders
+            rows = load_orders(self.folder_data if hasattr(self, "folder_data") else None)
+            # filter milik customer ini
+            cid = str(self.customer_id or "")
+            mine = [r for r in rows if not cid or str(r.get("customer_id", "")) == cid or not r.get("customer_id")]
+            return {"ok": True, "message": "ok", "data": mine}
+        except Exception as e:
+            return {"ok": False, "message": str(e), "data": []}
 
-        if self.mode == "postgresql" and self.order_repo is not None:
-            try:
-                rows = self.order_repo.ambil_order_customer(self.customer_id)
-                enriched = []
-                for r in rows:
-                    items = self.order_repo.ambil_item_order(r["order_id"])
-                    enriched.append({**r, "items": items})
-                return {"ok": True, "message": "OK", "data": enriched}
-            except Exception:
-                return {"ok": False, "message": "Gagal memuat riwayat pesanan.", "data": []}
-
-        orders = self.json_storage.baca("customer_orders.json", default=[])
-        if not isinstance(orders, list):
-            orders = []
-        filtered = [o for o in orders if str(o.get("customer_id")) == self.customer_id]
-        return {"ok": True, "message": "OK", "data": filtered}
-
+    
     def get_order_detail(self, order_id: str) -> dict:
         if self.mode == "http_api":
             return self._http_request("GET", f"/orders/{order_id}/detail?customer_id={self.customer_id}")
@@ -563,11 +569,39 @@ class SharedBridge:
             except Exception:
                 return {"ok": False, "message": "Gagal memuat detail pesanan.", "data": None}
 
-        orders = self.json_storage.baca("customer_orders.json", default=[])
+        from gui.order_store import load_orders
+        orders = load_orders(getattr(self, "folder_data", None))
         for o in (orders if isinstance(orders, list) else []):
             if (o.get("order_id") == order_id or o.get("order_code") == order_id) and str(o.get("customer_id")) == self.customer_id:
                 return {"ok": True, "message": "OK", "data": o}
         return {"ok": False, "message": "Detail pesanan tidak ditemukan.", "data": None}
+
+
+    def confirm_order_received(self, order_id: str) -> dict:
+        """Customer menandai paket sudah diterima (shipped -> completed)."""
+        if self.mode == "http_api":
+            return self._http_request(
+                "POST",
+                f"/orders/{order_id}/confirm-received",
+                json_body={"customer_id": self.customer_id, "note": "Customer — Paket Diterima"},
+            )
+        try:
+            from gui.order_store import update_status
+            ok, msg, data = update_status(
+                order_id,
+                "completed",
+                folder=getattr(self, "folder_data", None),
+                note="Customer — Paket Diterima",
+            )
+            # sinkron PostgreSQL
+            if ok and self.mode == "postgresql" and getattr(self, "order_repo", None) is not None:
+                try:
+                    self.order_repo.update_status_order(order_id, "completed")
+                except Exception:
+                    pass
+            return {"ok": ok, "message": msg, "data": data}
+        except Exception as e:
+            return {"ok": False, "message": str(e), "data": None}
 
     def logout(self) -> dict:
         if self.on_logout_callback:

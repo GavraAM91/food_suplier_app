@@ -75,8 +75,8 @@ class PurchaseResultPage(ctk.CTkFrame):
 
         # Date & Shipping Address
         for icon, lbl, val in [
-            ("📅", "Tanggal", str(data.get("ordered_at", "-"))),
-            ("📍", "Alamat Pengiriman", str(data.get("shipping_address", "-"))),
+            ("Tanggal", str(data.get("ordered_at", "-"))),
+            ("Alamat Pengiriman", str(data.get("shipping_address", "-"))),
         ]:
             r = ctk.CTkFrame(self.scroll, fg_color="transparent")
             r.pack(fill="x", padx=6, pady=5)

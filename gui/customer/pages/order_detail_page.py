@@ -2,14 +2,16 @@ import customtkinter as ctk
 from gui.customer.components.dialogs import MobileHeaderBar
 from gui.theme import COLORS, get_font, get_initial_colors
 from utils.formatter import format_rupiah
+from gui.order_store import status_label
 
 
 class OrderDetailPage(ctk.CTkFrame):
-    """Halaman Detail Riwayat Pesanan (sesuai Desain Detail Riwayat Pesanan v2.png)."""
+    """Halaman Detail Pesanan + tombol Diterima saat status Sedang di Antar."""
 
     def __init__(self, parent, shell):
         super().__init__(parent, fg_color="transparent")
         self.shell = shell
+        self._current_order_id = None
 
         self.top_wrap = ctk.CTkFrame(self, fg_color="transparent")
         self.top_wrap.pack(fill="x", padx=10, pady=(4, 0))
@@ -33,43 +35,91 @@ class OrderDetailPage(ctk.CTkFrame):
             return
 
         self.shell.state.selected_order_id = target_id
+        self._current_order_id = target_id
         res = self.shell.bridge.get_order_detail(target_id)
         if not res["ok"] or not res["data"]:
             ctk.CTkLabel(
-                self.scroll, text=res.get("message", "Detail pesanan tidak ditemukan."), font=get_font(12), text_color=COLORS["error"]
+                self.scroll,
+                text=res.get("message", "Detail pesanan tidak ditemukan."),
+                font=get_font(12),
+                text_color=COLORS["error"],
             ).pack(pady=40)
             return
 
         order = res["data"]
-        status = order.get("status", "Diproses")
-        is_done = status.lower() in ("selesai", "completed")
-        status_lbl = "Selesai" if is_done else "Diproses"
+        status_raw = str(order.get("status", "pending")).lower()
+        st_label = status_label(status_raw)
+
+        is_completed = status_raw in ("completed", "selesai")
+        is_shipped = status_raw == "shipped"
+        is_processing = status_raw in ("accepted", "processing", "paid", "pending")
+        is_rejected = status_raw == "rejected"
+
+        # ---- Hero status ----
+        if is_completed:
+            icon, title, subtitle, icon_bg = (
+                "✓",
+                "Paket Sudah Diterima!",
+                "Terima kasih, pesanan Anda telah selesai diterima.",
+                COLORS.get("success_bright", COLORS.get("success", "#22C55E")),
+            )
+        elif is_shipped:
+            icon, title, subtitle, icon_bg = (
+                "🚚",
+                "Pesanan Sedang di Antar",
+                "Kurir sedang mengantar paket Anda. Konfirmasi saat sudah diterima.",
+                COLORS.get("primary", "#2563EB"),
+            )
+        elif is_rejected:
+            icon, title, subtitle, icon_bg = (
+                "✕",
+                "Pesanan Ditolak",
+                "Maaf, seller menolak pesanan ini.",
+                COLORS.get("error", "#EF4444"),
+            )
+        elif status_raw in ("accepted", "processing"):
+            icon, title, subtitle, icon_bg = (
+                "⏳",
+                "Sedang di Proses",
+                "Seller sudah menerima pesanan. Menunggu pengiriman.",
+                COLORS.get("kpi_orange", "#F59E0B"),
+            )
+        else:
+            icon, title, subtitle, icon_bg = (
+                "📦",
+                "Pesanan Berhasil Dibuat!",
+                "Menunggu konfirmasi dari seller.",
+                COLORS.get("success_bright", COLORS.get("success", "#22C55E")),
+            )
 
         ctk.CTkLabel(
             self.scroll,
-            text="✓",
+            text=icon,
             width=58,
             height=58,
             corner_radius=29,
-            fg_color=COLORS["success_bright"],
+            fg_color=icon_bg,
             text_color="white",
-            font=get_font(26, "bold"),
+            font=get_font(22, "bold"),
         ).pack(pady=(6, 10))
 
         ctk.CTkLabel(
             self.scroll,
-            text="Pesanan Telah Selesai!" if is_done else "Pesanan Berhasil Dibuat!",
+            text=title,
             font=get_font(18, "bold"),
             text_color=COLORS["text_dark"],
         ).pack()
         ctk.CTkLabel(
             self.scroll,
-            text="Terima kasih telah berbelanja di Food Supplier",
+            text=subtitle,
             font=get_font(11),
             text_color=COLORS["text_muted"],
+            wraplength=300,
+            justify="center",
         ).pack(pady=(2, 12))
 
-        id_box = ctk.CTkFrame(self.scroll, fg_color=COLORS["success_soft"], corner_radius=14)
+        # ID + status badge
+        id_box = ctk.CTkFrame(self.scroll, fg_color=COLORS.get("success_soft", COLORS["card_bg"]), corner_radius=14)
         id_box.pack(fill="x", padx=4, pady=(0, 10))
         id_inn = ctk.CTkFrame(id_box, fg_color="transparent")
         id_inn.pack(fill="x", padx=14, pady=10)
@@ -84,8 +134,8 @@ class OrderDetailPage(ctk.CTkFrame):
         ).pack(anchor="w")
         ctk.CTkLabel(
             id_inn,
-            text=status_lbl,
-            fg_color=COLORS["success"],
+            text=st_label,
+            fg_color=COLORS.get("success", "#16A34A") if is_completed else COLORS.get("primary", "#2563EB"),
             text_color="white",
             corner_radius=12,
             font=get_font(10, "bold"),
@@ -93,6 +143,7 @@ class OrderDetailPage(ctk.CTkFrame):
             pady=3,
         ).pack(side="right")
 
+        # Meta
         meta = ctk.CTkFrame(
             self.scroll, fg_color=COLORS["card_bg"], border_width=1, border_color=COLORS["card_border"], corner_radius=14
         )
@@ -103,6 +154,7 @@ class OrderDetailPage(ctk.CTkFrame):
             [
                 ("Tanggal", str(order.get("ordered_at", "-"))),
                 ("Alamat Pengiriman", str(order.get("shipping_address", "-"))),
+                ("Status", st_label),
             ]
         ):
             if idx > 0:
@@ -112,6 +164,7 @@ class OrderDetailPage(ctk.CTkFrame):
                 mb, text=val, font=get_font(12, "bold"), text_color=COLORS["text_dark"], wraplength=290, justify="left"
             ).pack(anchor="w")
 
+        # Items
         ctk.CTkLabel(
             self.scroll, text="Detail Pesanan", font=get_font(14, "bold"), text_color=COLORS["text_dark"], anchor="w"
         ).pack(fill="x", padx=6, pady=(0, 6))
@@ -154,6 +207,7 @@ class OrderDetailPage(ctk.CTkFrame):
                 side="right"
             )
 
+        # Footer total
         tot = ctk.CTkFrame(self.footer, fg_color="transparent")
         tot.pack(fill="x", pady=(0, 10))
         ctk.CTkLabel(tot, text="Total Pembayaran", font=get_font(13, "bold"), text_color=COLORS["text_dark"]).pack(
@@ -165,6 +219,40 @@ class OrderDetailPage(ctk.CTkFrame):
             font=get_font(16, "bold"),
             text_color=COLORS["text_dark"],
         ).pack(side="right")
+
+        # Action buttons
+        if is_shipped:
+            ctk.CTkButton(
+                self.footer,
+                text=" Pesanan Diterima",
+                height=46,
+                corner_radius=23,
+                fg_color=COLORS.get("success", "#16A34A"),
+                hover_color=COLORS.get("success_bright", "#22C55E"),
+                text_color="white",
+                font=get_font(14, "bold"),
+                command=self._confirm_received,
+            ).pack(fill="x", pady=(0, 8))
+            ctk.CTkLabel(
+                self.footer,
+                text="Tekan tombol di atas setelah paket sampai di tangan Anda.",
+                font=get_font(10),
+                text_color=COLORS["text_muted"],
+            ).pack(pady=(0, 6))
+
+        if is_completed:
+            done_box = ctk.CTkFrame(
+                self.footer,
+                fg_color=COLORS.get("success_soft", "#DCFCE7"),
+                corner_radius=14,
+            )
+            done_box.pack(fill="x", pady=(0, 8))
+            ctk.CTkLabel(
+                done_box,
+                text=" Paket sudah diterima dengan baik.",
+                font=get_font(12, "bold"),
+                text_color=COLORS.get("success_text", COLORS.get("success", "#166534")),
+            ).pack(padx=12, pady=12)
 
         ctk.CTkButton(
             self.footer,
@@ -179,3 +267,18 @@ class OrderDetailPage(ctk.CTkFrame):
             font=get_font(13, "bold"),
             command=lambda: self.shell.navigation.navigate("order_history"),
         ).pack(fill="x")
+
+    def _confirm_received(self):
+        oid = self._current_order_id or self.shell.state.selected_order_id
+        if not oid:
+            return
+        res = self.shell.bridge.confirm_order_received(oid)
+        try:
+            from tkinter import messagebox
+            if res.get("ok"):
+                messagebox.showinfo("Paket Diterima", res.get("message", "Paket berhasil dikonfirmasi diterima."))
+            else:
+                messagebox.showerror("Gagal", res.get("message", "Tidak bisa mengonfirmasi penerimaan."))
+        except Exception:
+            pass
+        self.refresh(order_id=oid)
