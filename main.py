@@ -111,7 +111,7 @@ def main():
     )
 
     # Simpan customer ke database sebelum memproses pesanan
-    if not user_repo.cari_dengan_id("USR001"):
+    if not user_repo.cari_dengan_id("US001"):
         user_repo.tambah_pengguna(
             nama=customer.nama,
             email="LeoSukaBapak@gmail.com",
@@ -119,9 +119,9 @@ def main():
             role="customer",
             address="Jalan Pagesangan no.1",
             phone="081234567891",
-            user_id="USR001"
+            user_id="US001"
         )
-        user_repo.update_saldo("USR001", customer.saldo)
+        user_repo.update_saldo("US001", customer.saldo)
         print("Customer berhasil disimpan.")
     else:
         print("Customer sudah terdaftar.")

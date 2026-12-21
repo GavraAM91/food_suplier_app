@@ -17,10 +17,14 @@ class UserRepository:
     # check password
     @staticmethod
     def verifiy_password(password: str, password_hash: str) -> bool:
-        return bcrypt.checkpw(
-            password.encode("utf-8"),
-            password_hash.encode("utf-8"),
-        )
+        if not password_hash:
+            return False
+        if password_hash.startswith(("$2a$", "$2b$", "$2y$")):
+            return bcrypt.checkpw(
+                password.encode("utf-8"),
+                password_hash.encode("utf-8"),
+            )
+        return password == password_hash
 
     # generate user_id unik
     @staticmethod

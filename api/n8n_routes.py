@@ -42,7 +42,7 @@ def create_n8n_router(ai_service, RekomendasiMasuk, TriggerN8nRequest) -> APIRou
                 batas_minimum=body.batas_minimum,
             )
             return {"status": "ok", "data": hasil}
-        # kalau error http code nya apa
+        # kalau error http code nya apa 
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         except Exception as e:

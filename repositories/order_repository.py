@@ -25,20 +25,44 @@ class OrderRepository:
             )
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
-        return DB.execute(
-            query,
-            (
-                order_id,
-                order_code,
-                customer_id,
-                supplier_id,
-                subtotal_amount,
-                discount_amount,
-                total_amount,
-                status,
-                shipping_address,
-            ),
-        )
+        try:
+            return DB.execute(
+                query,
+                (
+                    order_id,
+                    order_code,
+                    customer_id,
+                    supplier_id,
+                    subtotal_amount,
+                    discount_amount,
+                    total_amount,
+                    status,
+                    shipping_address,
+                ),
+            )
+        except Exception as exc:
+            if "shipping_address" not in str(exc):
+                raise
+            fallback_query = """
+                INSERT INTO orders (
+                    order_id, order_code, customer_id, supplier_id,
+                    subtotal_amount, discount_amount, total_amount, status
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """
+            return DB.execute(
+                fallback_query,
+                (
+                    order_id,
+                    order_code,
+                    customer_id,
+                    supplier_id,
+                    subtotal_amount,
+                    discount_amount,
+                    total_amount,
+                    status,
+                ),
+            )
 
     # tambah item pesanan
     def tambah_order_item(

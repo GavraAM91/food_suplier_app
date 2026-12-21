@@ -209,7 +209,11 @@ class SharedBridge:
             "phone": active_user.get("phone") or self.DEFAULT_PROFILE["phone"],
             "address": active_user.get("address") or active_user.get("alamat") or self.DEFAULT_PROFILE["address"],
             "role": active_user.get("role") or "Customer",
-            "saldo": float(active_user.get("saldo", self.DEFAULT_PROFILE["saldo"]) or 0),
+            "saldo": float(
+                active_user["saldo"]
+                if active_user.get("saldo") is not None
+                else self.DEFAULT_PROFILE["saldo"]
+            ),
         }
         self.json_storage.simpan("customer_profile.json", profile)
 
@@ -283,7 +287,11 @@ class SharedBridge:
                         "phone": user.get("phone", ""),
                         "address": user.get("address", ""),
                         "role": str(user.get("role", "Customer")).capitalize(),
-                        "saldo": float(user.get("saldo", 0) or 0),
+                        "saldo": float(
+                            user["saldo"]
+                            if user.get("saldo") is not None
+                            else self.DEFAULT_PROFILE["saldo"]
+                        ),
                     },
                 }
             except Exception:
