@@ -11,8 +11,8 @@ load_dotenv()
 
 
 def get_n8n_webhook_url() -> str:
-    """Ambil URL webhook n8n dari environment variable."""
-    return os.getenv("N8N_WEBHOOK_URL", "").strip()
+    """Ambil URL webhook n8n dari environment variable (bersihkan spasi & tanda kutip)."""
+    return os.getenv("N8N_WEBHOOK_URL", "").strip().strip('"').strip("'").strip()
 
 
 def is_webhook_configured(url: str | None = None) -> bool:
@@ -156,6 +156,12 @@ def kirim_analisis_ai(
         )
 
     resp = requests.post(url, json=payload, timeout=timeout)
+    if resp.status_code == 404 and "/webhook-test/" in url:
+        raise ValueError(
+            "404 Not Found pada /webhook-test/. Di n8n, URL /webhook-test/ hanya aktif "
+            "saat tombol 'Listen for test event' ditekan di editor n8n. "
+            "Untuk pemakaian normal, aktifkan workflow (Active) dan gunakan URL /webhook/ di .env."
+        )
     resp.raise_for_status()
 
     try:

@@ -188,10 +188,10 @@ class SharedBridge:
             self.penjualan_service = LayananPenjualan(self.inventaris_repo)
 
     def _detect_local_or_db_mode(self) -> str:
-        # GUI standalone: prioritaskan local JSON agar login tidak nge-hang
-        # saat Postgres tidak siap. Set OCTA_FORCE_DB=1 untuk memaksa DB.
+        # Otomatis gunakan PostgreSQL jika tersedia, kecuali OCTA_FORCE_DB=0/false
         import os as _os
-        if _os.getenv("OCTA_FORCE_DB", "").strip() not in ("1", "true", "yes"):
+        force_db = _os.getenv("OCTA_FORCE_DB", "").strip().lower()
+        if force_db in ("0", "false", "no"):
             return "local_service"
         if Database.is_available():
             try:

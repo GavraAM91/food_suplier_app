@@ -67,15 +67,19 @@ class BackendBridge:
 
         if _HAS_BACKEND:
             try:
-                self.repo = InventarisRepository()
-                self.penjualan_repo = PenjualanRepository()
-                self.inventaris_srv = InventarisService(self.repo)
-                self.penjualan_srv = LayananPenjualan(self.repo)
-                self.laporan_srv = LaporanService(self.repo)
-                try:
-                    self.repo.tambah_gudang(self.gudang)
+                from storage.database import Database
+                if Database.is_available():
+                    self.repo = InventarisRepository()
+                    self.penjualan_repo = PenjualanRepository()
+                    self.inventaris_srv = InventarisService(self.repo)
+                    self.penjualan_srv = LayananPenjualan(self.repo)
+                    self.laporan_srv = LaporanService(self.repo)
+                    try:
+                        self.repo.tambah_gudang(self.gudang)
+                    except Exception:
+                        pass
                     self.mode = "service"
-                except Exception:
+                else:
                     self.mode = "memory"
             except Exception:
                 self.mode = "memory"
@@ -86,7 +90,8 @@ class BackendBridge:
             except Exception:
                 self.ai_srv = None
 
-        self._seed_data_awal()
+        if self.mode == "memory":
+            self._seed_data_awal()
 
 
     def _seed_data_awal(self) -> None:
@@ -126,8 +131,60 @@ class BackendBridge:
 
 
     def ambil_daftar_inventaris(self) -> list[dict[str, Any]]:
-        """Selalu kembalikan list dict siap tampil (dari memory, disinkron bila perlu)."""
+        """Ambil daftar produk & stok langsung dari PostgreSQL jika mode service, fallback ke memory."""
+        if self.mode == "service":
+            try:
+                from storage.database import Database
+                rows = Database.select(
+                    """
+                    SELECT
+                        p.product_id AS kode,
+                        p.product_name AS nama,
+                        CASE
+                            WHEN p.category_type = 'bahan_mentah' THEN 'Bahan Mentah'
+                            WHEN p.category_type = 'bahan_jadi' THEN 'Bahan Jadi'
+                            ELSE 'Lainnya'
+                        END AS jenis,
+                        COALESCE(SUM(i.stock_quantity), 0) AS stok,
+                        p.unit_price AS harga,
+                        COALESCE(TO_CHAR(MIN(i.expiry_date), 'YYYY-MM-DD'),
+                                 TO_CHAR(p.expiry_date, 'YYYY-MM-DD'), '-') AS kadaluarsa,
+                        p.unit AS satuan
+                    FROM products p
+                    LEFT JOIN inventory i ON p.product_id = i.product_id
+                    GROUP BY p.product_id, p.product_name, p.category_type, p.unit_price, p.expiry_date, p.unit
+                    ORDER BY p.product_id ASC
+                    """
+                )
+                return [
+                    {
+                        "kode": r["kode"],
+                        "nama": r["nama"],
+                        "jenis": r["jenis"],
+                        "stok": int(r["stok"] or 0),
+                        "harga": int(r["harga"] or 0),
+                        "kadaluarsa": r["kadaluarsa"] or "-",
+                        "satuan": r["satuan"] or "pcs",
+                    }
+                    for r in rows
+                ]
+            except Exception:
+                pass
         return [dict(x) for x in self._inventaris]
+
+    def ambil_customer_by_id(self, customer_id: str) -> dict[str, Any] | None:
+        """Ambil profil customer dari DB berdasarkan user_id (return None jika tidak ditemukan)."""
+        if self.mode != "service" or not customer_id.strip():
+            return None
+        try:
+            from storage.database import Database
+            rows = Database.select(
+                "SELECT user_id, name, email, phone, address, role FROM users WHERE user_id = %s",
+                (customer_id.strip(),),
+            )
+            return rows[0] if rows else None
+        except Exception:
+            return None
 
     def _cari_index(self, kode: str) -> int | None:
         for i, item in enumerate(self._inventaris):

@@ -74,7 +74,11 @@ class HalamanAnalisisAI(ctk.CTkFrame):
             return json.loads(json.dumps(SEED_PAYLOAD))
 
         # Bangun payload dari data live BackendBridge
-        inventaris = self.bridge.ambil_inventaris() if hasattr(self.bridge, "ambil_inventaris") else []
+        inventaris = (
+            self.bridge.ambil_daftar_inventaris()
+            if hasattr(self.bridge, "ambil_daftar_inventaris")
+            else []
+        )
         kritis = [
             {
                 "nama": item.get("nama", "-"),
@@ -88,10 +92,21 @@ class HalamanAnalisisAI(ctk.CTkFrame):
             int(item.get("harga", 0)) * int(item.get("terjual", 0))
             for item in inventaris
         )
+        gudang = getattr(self.bridge, "gudang", None)
+        nama_toko = (
+            getattr(gudang, "nama", None)
+            or getattr(gudang, "name", None)
+            or "Toko Seller"
+        )
+        area_toko = (
+            getattr(gudang, "address", None)
+            or getattr(gudang, "alamat", None)
+            or "Surabaya"
+        )
         return {
             "toko": {
-                "nama": self.bridge.gudang.name if hasattr(self.bridge, "gudang") else "Toko Seller",
-                "area": getattr(self.bridge.gudang, "address", "Surabaya"),
+                "nama": nama_toko,
+                "area": area_toko,
                 "omzet_7_hari": omzet,
                 "status_toko": "Gawat Stok" if kritis else "Stabil",
                 "urgensi": "Sangat Tinggi" if len(kritis) >= 2 else ("Tinggi" if kritis else "Normal"),
