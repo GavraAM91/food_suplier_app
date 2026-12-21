@@ -34,6 +34,7 @@ from gui.seller.laporan_kritis import HalamanLaporanKritis
 from gui.seller.manajemen_kadaluarsa import HalamanManajemenKadaluarsa
 from gui.seller.grafik_tren import HalamanGrafikTren
 from gui.seller.pesanan_masuk import HalamanPesananMasuk
+from gui.seller.analisis_ai import HalamanAnalisisAI
 
 
 class FoodSupplierApp(ctk.CTk):
@@ -46,6 +47,7 @@ class FoodSupplierApp(ctk.CTk):
         ("laporan", "Stok Kritis"),
         ("kadaluarsa", "Kedaluwarsa"),
         ("tren", "Tren Penjualan"),
+        ("analisis_ai", "Analisis AI"),
     ]
 
     def __init__(self, bridge: BackendBridge | None = None):
@@ -152,6 +154,8 @@ class FoodSupplierApp(ctk.CTk):
             return HalamanManajemenKadaluarsa(self.konten, self.bridge)
         if key == "tren":
             return HalamanGrafikTren(self.konten, self.bridge)
+        if key == "analisis_ai":
+            return HalamanAnalisisAI(self.konten, self.bridge)
 
         # fallback
         f = ctk.CTkFrame(self.konten, fg_color="transparent")
