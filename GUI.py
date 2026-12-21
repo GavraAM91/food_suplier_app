@@ -33,38 +33,25 @@ ctk.set_default_color_theme("blue")
 
 
 class UnifiedAuth:
-    """Auth: coba PostgreSQL dulu, jika gagal pakai data/users.json."""
+    """Autentikasi wajib menggunakan PostgreSQL."""
 
     def __init__(self):
-        self.local = LocalAuthStore(folder_data=os.path.join(ROOT, "data"))
-        self.db_auth = None
-        try:
-            from repositories.user_repository import UserRepository
-            from services.auth_services import Authentication
+        from storage.database import Database
+        from repositories.user_repository import UserRepository
+        from services.auth_services import Authentication
 
-            repo = UserRepository()
-            repo.cari_dengan_email("___ping_not_exist___@octa.food")
-            self.db_auth = Authentication(repo)
-        except Exception:
-            self.db_auth = None
+        if not Database.is_available():
+            raise ConnectionError(
+                "PostgreSQL tidak tersedia. Login dibatalkan."
+            )
+
+        self.db_auth = Authentication(UserRepository())
 
     def login(self, email: str, password: str) -> dict:
-        # Utamakan lokal (akun demo pasti ada). Jika DB tersedia, coba DB dulu lalu fallback lokal.
-        if self.db_auth is not None:
-            try:
-                return self.db_auth.login(email, password)
-            except Exception:
-                pass
-        return self.local.login(email, password)
+        return self.db_auth.login(email, password)
 
     def signup(self, **kwargs) -> dict:
-        if self.db_auth is not None:
-            try:
-                return self.db_auth.signup(**kwargs)
-            except Exception:
-                pass
-        return self.local.signup(**kwargs)
-
+        return self.db_auth.signup(**kwargs)
 
 class AuthApp(ctk.CTk):
     """Jendela login/signup saja. Setelah sukses, mainloop berhenti dan role-app dibuka."""
