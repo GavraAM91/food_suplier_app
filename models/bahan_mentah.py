@@ -1,6 +1,6 @@
 from models.barang import Barang
 
-
+# barang mentah turunann barang
 class BarangMentah(Barang):
     def __init__(self, kode, nama, harga, stok, tanggal_kadaluarsa, satuan):
         super().__init__(kode, nama, harga, stok)

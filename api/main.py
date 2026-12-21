@@ -55,7 +55,7 @@ class RekomendasiMasuk(BaseModel):
     rekomendasi: str
     prioritas_restock: list[str] = []
 
-
+# untuk request n8n, dengan batas minimum produk 10
 class TriggerN8nRequest(BaseModel):
     batas_minimum: int = 10
 

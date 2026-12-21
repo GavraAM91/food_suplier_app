@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 
+# base model
 class Barang(ABC):
     def __init__(self, kode, nama, harga, stok):
         self.kode = kode
@@ -11,11 +12,13 @@ class Barang(ABC):
     def info(self):
         pass
 
+    # tambah stok
     def tambah_stok(self, jumlah):
         if jumlah < 0:
             raise ValueError("Jumlah stok tidak boleh negatif")
         self.stok += jumlah
 
+     # kurang stok
     def kurangi_stok(self, jumlah):
         if jumlah < 0:
             raise ValueError("Jumlah kurang stok tidak boleh negatif")

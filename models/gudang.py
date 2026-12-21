@@ -1,4 +1,5 @@
 class Gudang:
+    # inisialisasi gudanng
     def __init__(self, id_gudang, nama_gudang, supplier_id=None, address="", phone="", capacity=None):
         self.id_gudang = id_gudang
         self.nama_gudang = nama_gudang
@@ -12,9 +13,10 @@ class Gudang:
     def warehouse_name(self):
         return self.nama_gudang
 
+    # tambah barang append
     def tambah_barang(self, barang):
         self.daftar_barang.append(barang)
-
+    
     def check_barang(self, kode_barang):
         for b in self.daftar_barang:
             if b.kode == kode_barang:
