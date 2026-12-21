@@ -32,6 +32,7 @@ ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
 
 
+
 class UnifiedAuth:
     """Autentikasi wajib menggunakan PostgreSQL."""
 
@@ -52,7 +53,7 @@ class UnifiedAuth:
 
     def signup(self, **kwargs) -> dict:
         return self.db_auth.signup(**kwargs)
-
+    
 class AuthApp(ctk.CTk):
     """Jendela login/signup saja. Setelah sukses, mainloop berhenti dan role-app dibuka."""
 
