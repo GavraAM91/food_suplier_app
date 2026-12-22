@@ -176,10 +176,45 @@ class OrderRepository:
         items = self.ambil_item_order(order_id)
         return {**order, "items": items}
 
-    # update status pesanan
+    # ambil semua order beserta ringkasan customer & item untuk tampilan seller
+    def ambil_semua_order(self) -> list[dict]:
+        orders = DB.select(
+            """
+            SELECT
+                o.*,
+                COALESCE(u.name, o.customer_id) AS nama_customer
+            FROM orders o
+            LEFT JOIN users u ON o.customer_id = u.user_id
+            ORDER BY o.ordered_at DESC
+            """
+        )
+        for o in orders:
+            items = self.ambil_item_order(o["order_id"])
+            o["items"] = [
+                {
+                    "kode": it.get("product_id"),
+                    "nama": it.get("product_name"),
+                    "jumlah": float(it.get("quantity") or 0),
+                    "harga": float(it.get("unit_price_snapshot") or 0),
+                    "subtotal": float(it.get("line_total") or 0),
+                }
+                for it in items
+            ]
+        return orders
+
+    # update status pesanan (mapping status UI ke constraint DB jika perlu)
     def update_status_order(self, order_id: str, status: str) -> int:
+        status_norm = str(status).strip().lower()
+        db_status_map = {
+            "accepted": "confirmed",
+            "shipped": "confirmed",
+            "processing": "confirmed",
+            "paid": "pending",
+            "rejected": "cancelled",
+        }
+        db_status = db_status_map.get(status_norm, status_norm)
         query = "UPDATE orders SET status = %s WHERE order_id = %s"
-        return DB.execute(query, (status, order_id))
+        return DB.execute(query, (db_status, order_id))
 
     # total barang terjual per produk (opsional filter N hari terakhir)
     def ambil_total_terjual_per_produk(self, hari: int | None = None) -> dict[str, float]:

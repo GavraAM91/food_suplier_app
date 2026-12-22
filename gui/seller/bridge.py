@@ -16,6 +16,7 @@ from models import (
 # Services & repos (bisa gagal jika DB tidak ada)
 try:
     from repositories.inventaris_repository import InventarisRepository
+    from repositories.order_repository import OrderRepository
     from repositories.penjualan_repository import PenjualanRepository
     from services.inventaris_service import InventarisService
     from services.layanan_penjualan import LayananPenjualan
@@ -24,15 +25,11 @@ try:
 except Exception:
     _HAS_BACKEND = False
     InventarisRepository = None  
+    OrderRepository = None
     PenjualanRepository = None  
     InventarisService = None  
     LayananPenjualan = None  
     LaporanService = None  
-
-try:
-    from services.ai_services import AIServices
-except Exception:
-    AIServices = None  
 
 
 class BackendBridge:
@@ -50,32 +47,38 @@ class BackendBridge:
         self._inventaris: list[dict[str, Any]] = []
         self._riwayat: list[dict[str, Any]] = []
         self.gudang = Gudang(
-            "G0001",
-            "Gudang Pusat",
-            supplier_id="SUP001",
-            address="Surabaya",
-            phone="081234567890",
+            "WH001",
+            "Gudang Kering Utama",
+            supplier_id="US001",
+            address="Jl. Ketintang Baru No. 12, Surabaya",
+            phone="085100010001",
         )
 
         # Coba inisialisasi backend service
         self.repo = None
+        self.order_repo = None
         self.penjualan_repo = None
         self.inventaris_srv = None
         self.penjualan_srv = None
         self.laporan_srv = None
-        self.ai_srv = None
 
         if _HAS_BACKEND:
             try:
                 from storage.database import Database
                 if Database.is_available():
                     self.repo = InventarisRepository()
+                    self.order_repo = OrderRepository() if OrderRepository else None
                     self.penjualan_repo = PenjualanRepository()
-                    self.inventaris_srv = InventarisService(self.repo)
-                    self.penjualan_srv = LayananPenjualan(self.repo)
+                    self.inventaris_srv = InventarisService(self.repo, self.order_repo)
+                    self.penjualan_srv = LayananPenjualan(self.repo, self.order_repo)
                     self.laporan_srv = LaporanService(self.repo)
                     try:
-                        self.repo.tambah_gudang(self.gudang)
+                        ada = Database.select_one(
+                            "SELECT warehouse_id FROM warehouses WHERE warehouse_id = %s",
+                            (self.gudang.id_gudang,),
+                        )
+                        if not ada:
+                            self.repo.tambah_gudang(self.gudang)
                     except Exception:
                         pass
                     self.mode = "service"
@@ -83,12 +86,6 @@ class BackendBridge:
                     self.mode = "memory"
             except Exception:
                 self.mode = "memory"
-
-        if AIServices is not None:
-            try:
-                self.ai_srv = AIServices()
-            except Exception:
-                self.ai_srv = None
 
         if self.mode == "memory":
             self._seed_data_awal()
@@ -192,6 +189,12 @@ class BackendBridge:
                 return i
         return None
 
+    def _cari_item_aktif(self, kode: str) -> dict[str, Any] | None:
+        for item in self.ambil_daftar_inventaris():
+            if item["kode"] == kode:
+                return item
+        return None
+
     def tambah_barang(
         self,
         kode: str,
@@ -203,20 +206,22 @@ class BackendBridge:
         satuan: str = "kg",
         tanggal_jadi: str | None = None,
     ) -> tuple[bool, str]:
-        if not kode or len(str(kode).strip()) < 3:
+        kode = str(kode or "").strip()
+        nama = str(nama or "").strip()
+        if not kode or len(kode) < 3:
             return False, "Kode barang minimal 3 karakter."
-        if not nama or not str(nama).strip():
+        if not nama:
             return False, "Nama barang tidak boleh kosong."
         if not isinstance(harga, (int, float)) or harga <= 0:
             return False, "Harga harus angka > 0."
         if not isinstance(stok, int) or stok < 0:
             return False, "Stok harus bilangan bulat ≥ 0."
-        if self._cari_index(kode) is not None:
+        if self._cari_item_aktif(kode) is not None:
             return False, f"Kode '{kode}' sudah ada di inventaris."
 
         item = {
-            "kode": kode.strip(),
-            "nama": nama.strip(),
+            "kode": kode,
+            "nama": nama,
             "jenis": jenis if "Bahan" in jenis else f"Bahan {jenis}",
             "stok": int(stok),
             "harga": float(harga),
@@ -224,7 +229,6 @@ class BackendBridge:
             "satuan": satuan or "pcs",
         }
 
-        # Coba lewat service
         if self.mode == "service" and self.inventaris_srv:
             try:
                 if "Mentah" in item["jenis"]:
@@ -233,12 +237,9 @@ class BackendBridge:
                     tj = tanggal_jadi or datetime.date.today().isoformat()
                     obj = BarangJadi(kode, nama, harga, stok, tj, tanggal_kadaluarsa)
                 pesan = self.inventaris_srv.tambah_barang_baru(self.gudang, obj)
-                self._inventaris.append(item)
                 return True, pesan
             except Exception as e:
-                # Fallback memory
-                self._inventaris.append(item)
-                return True, f"Barang '{nama}' ditambahkan (mode memory). Catatan: {e}"
+                return False, f"Gagal menyimpan barang ke database: {e}"
 
         self._inventaris.append(item)
         return True, f"Barang '{nama}' berhasil ditambahkan ke inventaris."
@@ -246,6 +247,17 @@ class BackendBridge:
     def update_stok(self, kode: str, jumlah: int, mode: str = "tambah") -> tuple[bool, str]:
         if jumlah <= 0:
             return False, "Jumlah harus lebih dari 0."
+
+        if self.mode == "service" and self.inventaris_srv:
+            try:
+                if mode == "tambah":
+                    pesan = self.inventaris_srv.tambah_stok(kode, jumlah)
+                else:
+                    pesan = self.inventaris_srv.kurangi_stok(kode, jumlah)
+                return True, pesan
+            except Exception as e:
+                return False, str(e)
+
         idx = self._cari_index(kode)
         if idx is None:
             return False, f"Barang ID {kode} tidak ditemukan."
@@ -260,17 +272,6 @@ class BackendBridge:
                 return False, f"Stok {item['nama']} tidak mencukupi."
             item["stok"] = sisa
             pesan = f"Stok {item['nama']} berhasil dikurangi. Sisa: {item['stok']}"
-
-        # Sinkron ke service jika ada
-        if self.mode == "service" and self.inventaris_srv:
-            try:
-                if mode == "tambah":
-                    self.inventaris_srv.tambah_stok(kode, jumlah)
-                else:
-                    self.inventaris_srv.kurangi_stok(kode, jumlah)
-            except Exception:
-                pass
-
         return True, pesan
 
     def proses_pesanan_multi_item(
@@ -287,11 +288,32 @@ class BackendBridge:
         if not items:
             return False, "Minimal 1 item pesanan.", None
 
+        customer_id_db = "US004"
+        saldo_db = None
+        if self.mode == "service":
+            try:
+                from storage.database import Database
+                row_cust = Database.select_one(
+                    "SELECT user_id, saldo FROM users WHERE role = 'customer' AND LOWER(name) = LOWER(%s) LIMIT 1",
+                    (nama_customer.strip(),),
+                )
+                if not row_cust:
+                    row_cust = Database.select_one(
+                        "SELECT user_id, saldo FROM users WHERE user_id = %s LIMIT 1",
+                        ("US004",),
+                    )
+                if row_cust:
+                    customer_id_db = row_cust["user_id"]
+                    saldo_db = float(row_cust.get("saldo") or 0)
+            except Exception:
+                pass
+
         saldo = float(
             saldo_customer if saldo_customer is not None
-            else self.user_aktif.get("saldo_customer", 0)
+            else (saldo_db if saldo_db is not None else self.user_aktif.get("saldo_customer", 0))
         )
 
+        daftar_inv = {it["kode"]: it for it in self.ambil_daftar_inventaris()}
         total = 0.0
         detail_items: list[dict] = []
 
@@ -301,11 +323,10 @@ class BackendBridge:
             if jumlah <= 0:
                 return False, f"Jumlah item '{it.get('nama', kode)}' harus > 0.", None
 
-            idx = self._cari_index(kode)
-            if idx is None:
+            inv = daftar_inv.get(kode)
+            if inv is None:
                 return False, f"Barang '{kode}' tidak ditemukan di inventaris.", None
 
-            inv = self._inventaris[idx]
             if int(inv["stok"]) < jumlah:
                 return False, (
                     f"Stok '{inv['nama']}' tidak cukup "
@@ -328,10 +349,10 @@ class BackendBridge:
                 f"Total: {format_rupiah(total)}, Saldo: {format_rupiah(saldo)}"
             ), None
 
-        id_pesanan = f"P{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}"
+        id_pesanan = f"OR{datetime.datetime.now().strftime('%y%m%d%H%M%S')}"
         tanggal = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        # Proses lewat service jika memungkinkan
+        # Proses lewat service jika mode service
         pesan_service = None
         if self.mode == "service" and self.penjualan_srv:
             try:
@@ -342,22 +363,27 @@ class BackendBridge:
                     alamat,
                     saldo,
                 )
+                customer.user_id = customer_id_db
                 pesanan = Pesanan(id_pesanan, customer)
                 for d in detail_items:
                     pesanan.tambah_item(
                         ItemBarang(d["kode"], d["nama"], d["harga"], 0, jumlah_dipesan=d["jumlah"])
                     )
-                ok, pesan_service = self.penjualan_srv.proses_pesanan(pesanan)
+                ok, pesan_service = self.penjualan_srv.proses_pesanan(
+                    pesanan,
+                    supplier_id=self.gudang.supplier_id or "US001",
+                    warehouse_id=self.gudang.id_gudang or "WH001",
+                )
                 if not ok:
                     return False, pesan_service, None
             except Exception as e:
-                pesan_service = f"(service: {e})"
-
-        # Update stok di memory (sumber kebenaran tampilan GUI)
-        for d in detail_items:
-            idx = self._cari_index(d["kode"])
-            if idx is not None:
-                self._inventaris[idx]["stok"] = int(self._inventaris[idx]["stok"]) - d["jumlah"]
+                return False, f"Gagal memproses pesanan ke database: {e}", None
+        else:
+            # Update stok di memory
+            for d in detail_items:
+                idx = self._cari_index(d["kode"])
+                if idx is not None:
+                    self._inventaris[idx]["stok"] = int(self._inventaris[idx]["stok"]) - d["jumlah"]
 
         self.user_aktif["saldo_customer"] = max(0.0, saldo - total)
 
@@ -391,7 +417,46 @@ class BackendBridge:
         return True, pesan, bukti
 
     def ambil_riwayat_transaksi(self) -> list[dict]:
-        # Gabungkan memory + CSV bila ada
+        if self.mode == "service":
+            try:
+                from storage.database import Database
+                rows = Database.select(
+                    """
+                    SELECT
+                        o.ordered_at          AS tanggal_transaksi,
+                        o.order_id            AS id_pesanan,
+                        COALESCE(u.name, o.customer_id) AS nama_customer,
+                        oi.product_id         AS kode_barang,
+                        p.product_name        AS nama_barang,
+                        oi.quantity           AS jumlah_dipesan,
+                        oi.line_total         AS subtotal,
+                        o.total_amount        AS total_transaksi,
+                        o.status              AS status
+                    FROM order_items oi
+                    JOIN orders o   ON oi.order_id = o.order_id
+                    JOIN products p ON oi.product_id = p.product_id
+                    LEFT JOIN users u ON o.customer_id = u.user_id
+                    WHERE o.status != 'cancelled'
+                    ORDER BY o.ordered_at DESC
+                    """
+                )
+                return [
+                    {
+                        "tanggal_transaksi": str(r.get("tanggal_transaksi") or ""),
+                        "id_pesanan": r.get("id_pesanan") or "-",
+                        "nama_customer": r.get("nama_customer") or "-",
+                        "kode_barang": r.get("kode_barang") or "-",
+                        "nama_barang": r.get("nama_barang") or "-",
+                        "jumlah_dipesan": float(r.get("jumlah_dipesan") or 0),
+                        "subtotal": float(r.get("subtotal") or 0),
+                        "total_transaksi": float(r.get("total_transaksi") or 0),
+                    }
+                    for r in rows
+                ]
+            except Exception:
+                pass
+
+        # Fallback memory + CSV bila mode memory atau DB gagal
         data = list(self._riwayat)
         if self.penjualan_repo:
             try:
@@ -510,23 +575,34 @@ class BackendBridge:
 
 
     def prediksi_tren_7_hari(self) -> dict[str, Any]:
-        if self.ai_srv is not None:
-            try:
-                return self.ai_srv.prediksi_tren_penjualan_7_hari(gunakan_postgres=False)
-            except Exception as e:
-                return {"error": str(e), "preview_prediksi_7_hari": []}
-
         ringkasan = self.ringkasan_pendapatan()
         per_hari = list(ringkasan["per_hari"].values())
-        rata = sum(per_hari) / len(per_hari) if per_hari else 150_000.0
+        rata = sum(per_hari) / len(per_hari) if per_hari else 0.0
+        sumber = "postgresql-historis" if self.mode == "service" and per_hari else "fallback-riwayat"
+
+        # Hitung slope sederhana dari data historis harian jika >= 2 hari
+        slope = 0.0
+        if len(per_hari) >= 2:
+            n = len(per_hari)
+            x_mean = (n - 1) / 2.0
+            y_mean = rata
+            denom = sum((i - x_mean) ** 2 for i in range(n))
+            if denom > 0:
+                slope = sum((i - x_mean) * (y - y_mean) for i, y in enumerate(per_hari)) / denom
+
+        basis = rata if rata > 0 else 150_000.0
         prediksi = []
         hari_ini = datetime.date.today()
+        n_hist = len(per_hari)
         for i in range(1, 8):
             tgl = hari_ini + datetime.timedelta(days=i)
-            nilai = rata * (0.92 + 0.02 * i)
+            if n_hist >= 2:
+                nilai = max(0.0, rata + slope * (n_hist - 1 + i - (n_hist - 1) / 2.0))
+            else:
+                nilai = basis * (0.92 + 0.02 * i)
             prediksi.append({"tanggal": tgl.isoformat(), "prediksi": round(nilai, 0)})
         return {
-            "sumber": "fallback-riwayat",
+            "sumber": sumber,
             "preview_prediksi_7_hari": prediksi,
             "rata_historis": rata,
         }
@@ -541,6 +617,30 @@ class BackendBridge:
         tanggal_kadaluarsa: str | None = None,
     ) -> tuple[bool, str]:
         """Edit data barang di inventaris (seller)."""
+        if harga is not None and float(harga) <= 0:
+            return False, "Harga harus > 0."
+        if stok is not None and int(stok) < 0:
+            return False, "Stok tidak boleh negatif."
+
+        if self.mode == "service" and self.inventaris_srv:
+            try:
+                barang = self.inventaris_srv.repository.cari_barang_by_id(kode)
+                if not barang:
+                    return False, f"Barang {kode} tidak ditemukan di database."
+                if nama is not None and str(nama).strip():
+                    barang.nama = str(nama).strip()
+                if harga is not None:
+                    barang.harga = float(harga)
+                if stok is not None:
+                    barang.stok = int(stok)
+                if tanggal_kadaluarsa is not None and str(tanggal_kadaluarsa).strip():
+                    if hasattr(barang, "tanggal_kadaluarsa"):
+                        barang.tanggal_kadaluarsa = str(tanggal_kadaluarsa).strip()
+                self.inventaris_srv.update_barang(barang)
+                return True, f"Barang '{barang.nama}' berhasil diperbarui."
+            except Exception as e:
+                return False, f"Gagal memperbarui barang di database: {e}"
+
         idx = self._cari_index(kode)
         if idx is None:
             return False, f"Barang {kode} tidak ditemukan."
@@ -548,80 +648,92 @@ class BackendBridge:
         if nama is not None and str(nama).strip():
             item["nama"] = str(nama).strip()
         if harga is not None:
-            if float(harga) <= 0:
-                return False, "Harga harus > 0."
             item["harga"] = float(harga)
         if stok is not None:
-            if int(stok) < 0:
-                return False, "Stok tidak boleh negatif."
             item["stok"] = int(stok)
         if tanggal_kadaluarsa is not None and str(tanggal_kadaluarsa).strip():
             item["kadaluarsa"] = str(tanggal_kadaluarsa).strip()
-
-        # Sinkron ke service/DB jika tersedia
-        if self.mode == "service" and self.inventaris_srv:
-            try:
-                barang = self.inventaris_srv.repository.cari_barang_by_id(kode)
-                if barang:
-                    barang.nama = item["nama"]
-                    barang.harga = item["harga"]
-                    barang.stok = item["stok"]
-                    if hasattr(barang, "tanggal_kadaluarsa"):
-                        barang.tanggal_kadaluarsa = item.get("kadaluarsa")
-                    self.inventaris_srv.update_barang(barang)
-            except Exception:
-                pass
         return True, f"Barang '{item['nama']}' berhasil diperbarui."
 
     def ambil_pesanan_masuk(self) -> list[dict]:
-        """Pesanan dari customer (shared store + fallback DB/API)."""
+        """Pesanan dari customer (gabungan PostgreSQL + shared store)."""
         from gui.order_store import load_orders
         from pathlib import Path
         data_dir = Path(__file__).resolve().parents[2] / "data"
-        rows = load_orders(data_dir)
-        if rows:
-            return rows
-        # fallback PostgreSQL
-        try:
-            if getattr(self, "order_repo", None) is not None and hasattr(self.order_repo, "ambil_semua_order"):
-                return self.order_repo.ambil_semua_order() or []
-        except Exception:
-            pass
-        return []
+        json_rows = load_orders(data_dir)
+
+        db_rows: list[dict] = []
+        if self.mode == "service" and self.order_repo is not None and hasattr(self.order_repo, "ambil_semua_order"):
+            try:
+                db_rows = self.order_repo.ambil_semua_order() or []
+            except Exception:
+                db_rows = []
+
+        if not db_rows:
+            return json_rows
+        if not json_rows:
+            return db_rows
+
+        # Gabungkan by order_id: pertahankan status lebih spesifik dari order_store bila ada
+        by_id: dict[str, dict] = {}
+        for r in db_rows:
+            oid = str(r.get("order_id") or r.get("order_code") or "")
+            if oid:
+                by_id[oid] = dict(r)
+        for r in json_rows:
+            oid = str(r.get("order_id") or r.get("order_code") or "")
+            if oid:
+                by_id[oid] = dict(r)
+        merged = list(by_id.values())
+        merged.sort(key=lambda x: str(x.get("updated_at") or x.get("ordered_at") or ""), reverse=True)
+        return merged
 
     def update_status_pesanan(self, order_id: str, status: str, note: str = "") -> tuple[bool, str]:
         """
         Acc / Pesanan di Antar / Tolak.
         Sinkron: shared JSON (GUI realtime) + PostgreSQL bila ada.
         """
-        from gui.order_store import update_status
+        from gui.order_store import update_status, upsert_order
         from pathlib import Path
         data_dir = Path(__file__).resolve().parents[2] / "data"
 
         ok, msg, _ = update_status(order_id, status, folder=data_dir, note=note)
 
-        # sinkron DB jika repository tersedia
-        if ok:
+        # Jika order berasal dari PostgreSQL dan belum ada di order_store, seed dulu lalu update
+        if not ok and self.mode == "service" and self.order_repo is not None:
             try:
-                repo = getattr(self, "order_repo", None)
-                if repo is not None and hasattr(repo, "update_status_order"):
-                    repo.update_status_order(order_id, status)
+                db_order = self.order_repo.cari_order_detail(order_id)
+                if db_order:
+                    upsert_order(
+                        {
+                            "order_id": db_order["order_id"],
+                            "order_code": db_order.get("order_code") or db_order["order_id"],
+                            "customer_id": db_order.get("customer_id"),
+                            "status": str(db_order.get("status") or "pending").lower(),
+                            "ordered_at": str(db_order.get("ordered_at") or ""),
+                            "shipping_address": db_order.get("shipping_address") or "-",
+                            "total_amount": float(db_order.get("total_amount") or 0),
+                            "items": [
+                                {
+                                    "kode": it.get("product_id"),
+                                    "nama": it.get("product_name"),
+                                    "jumlah": float(it.get("quantity") or 0),
+                                    "harga": float(it.get("unit_price_snapshot") or 0),
+                                    "subtotal": float(it.get("line_total") or 0),
+                                }
+                                for it in (db_order.get("items") or [])
+                            ],
+                        },
+                        folder=data_dir,
+                    )
+                    ok, msg, _ = update_status(order_id, status, folder=data_dir, note=note)
             except Exception:
                 pass
-            # opsional HTTP API
+
+        # sinkron DB jika repository tersedia
+        if ok and self.order_repo is not None and hasattr(self.order_repo, "update_status_order"):
             try:
-                api = getattr(self, "api_base_url", None) or getattr(self, "base_url", None)
-                if api:
-                    import json
-                    import urllib.request
-                    payload = json.dumps({"status": status, "note": note, "actor": "seller"}).encode("utf-8")
-                    req = urllib.request.Request(
-                        f"{str(api).rstrip('/')}/orders/{order_id}/status",
-                        data=payload,
-                        headers={"Content-Type": "application/json"},
-                        method="POST",
-                    )
-                    urllib.request.urlopen(req, timeout=5)
+                self.order_repo.update_status_order(order_id, status)
             except Exception:
                 pass
 

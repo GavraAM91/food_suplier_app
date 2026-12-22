@@ -85,7 +85,7 @@ class HalamanManajemenInventaris(ctk.CTkFrame):
                 text_color=COLORS["text_dark"]
             ).grid(row=0, column=i, sticky="w", padx=4)
 
-        self.entries["kode"] = ctk.CTkEntry(form, placeholder_text="B003")
+        self.entries["kode"] = ctk.CTkEntry(form, placeholder_text="PR006")
         self.entries["kode"].grid(row=1, column=0, sticky="ew", padx=4, pady=4)
 
         self.entries["nama"] = ctk.CTkEntry(form, placeholder_text="Nama barang")

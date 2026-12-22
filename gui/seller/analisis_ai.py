@@ -79,17 +79,28 @@ class HalamanAnalisisAI(ctk.CTkFrame):
             if hasattr(self.bridge, "ambil_daftar_inventaris")
             else []
         )
+        terjual_map: dict[str, float] = {}
+        inv_srv = getattr(self.bridge, "inventaris_srv", None)
+        if inv_srv is not None and hasattr(inv_srv, "barang_terjual"):
+            try:
+                terjual_map = inv_srv.barang_terjual(hari=7) or {}
+            except Exception:
+                terjual_map = {}
+
         kritis = [
             {
                 "nama": item.get("nama", "-"),
                 "sisa_stok": item.get("stok", 0),
-                "rata_rata_harian": max(1, int(item.get("terjual", 0) // 7) or 1),
+                "rata_rata_harian": max(
+                    1,
+                    int(float(terjual_map.get(item.get("kode", ""), item.get("terjual", 0)) or 0) // 7) or 1,
+                ),
             }
             for item in inventaris
             if item.get("stok", 0) <= self.bridge.batas_stok_kritis
         ]
         omzet = sum(
-            int(item.get("harga", 0)) * int(item.get("terjual", 0))
+            int(item.get("harga", 0)) * int(float(terjual_map.get(item.get("kode", ""), item.get("terjual", 0)) or 0))
             for item in inventaris
         )
         if omzet == 0 and hasattr(self.bridge, "ringkasan_pendapatan"):
@@ -100,6 +111,7 @@ class HalamanAnalisisAI(ctk.CTkFrame):
         gudang = getattr(self.bridge, "gudang", None)
         nama_toko = (
             getattr(gudang, "nama", None)
+            or getattr(gudang, "nama_gudang", None)
             or getattr(gudang, "name", None)
             or "Toko Seller"
         )

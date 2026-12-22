@@ -17,7 +17,8 @@ class InventarisRepository:
         kode = row["product_id"]
         nama = row["product_name"]
         harga = float(row["unit_price"])
-        stok = float(row.get("stock_quantity", 0) or 0)
+        stok_raw = float(row.get("stock_quantity", 0) or 0)
+        stok = int(stok_raw) if stok_raw.is_integer() else stok_raw
         category_type = row.get("category_type", "bahan_mentah")
         expiry_date = str(row["expiry_date"]) if row.get("expiry_date") else ""
 
@@ -117,22 +118,44 @@ class InventarisRepository:
         return self._row_to_barang(row)
 
     def update_barang(self, barang):
-        affected_product = DB.execute(
-            """
-            UPDATE products
-            SET product_name = %s, unit_price = %s
-            WHERE product_id = %s
-            """,
-            (barang.nama, barang.harga, barang.kode),
-        )
-        DB.execute(
-            """
-            UPDATE inventory
-            SET stock_quantity = %s, updated_at = CURRENT_TIMESTAMP
-            WHERE product_id = %s
-            """,
-            (barang.stok, barang.kode),
-        )
+        expiry_date = getattr(barang, "tanggal_kadaluarsa", None) or None
+        if expiry_date == "-":
+            expiry_date = None
+
+        if expiry_date is not None:
+            affected_product = DB.execute(
+                """
+                UPDATE products
+                SET product_name = %s, unit_price = %s, expiry_date = %s
+                WHERE product_id = %s
+                """,
+                (barang.nama, barang.harga, expiry_date, barang.kode),
+            )
+            DB.execute(
+                """
+                UPDATE inventory
+                SET stock_quantity = %s, expiry_date = %s, updated_at = CURRENT_TIMESTAMP
+                WHERE product_id = %s
+                """,
+                (barang.stok, expiry_date, barang.kode),
+            )
+        else:
+            affected_product = DB.execute(
+                """
+                UPDATE products
+                SET product_name = %s, unit_price = %s
+                WHERE product_id = %s
+                """,
+                (barang.nama, barang.harga, barang.kode),
+            )
+            DB.execute(
+                """
+                UPDATE inventory
+                SET stock_quantity = %s, updated_at = CURRENT_TIMESTAMP
+                WHERE product_id = %s
+                """,
+                (barang.stok, barang.kode),
+            )
         return affected_product > 0
 
     def hapus_barang(self, kode_barang):

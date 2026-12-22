@@ -20,8 +20,8 @@ class LayananPenjualan:
     def proses_pesanan(
         self,
         pesanan: Pesanan,
-        supplier_id: str = "SUP001",
-        warehouse_id: str = "G0001",
+        supplier_id: str = "US001",
+        warehouse_id: str = "WH001",
     ):
         customer = pesanan.customer
 
@@ -42,7 +42,7 @@ class LayananPenjualan:
         if customer.saldo < total_harga:
             return False, f"Transaksi dibatalkan: Saldo {customer.nama} tidak mencukupi."
 
-        customer_id = getattr(customer, "id_user", None) or getattr(customer, "user_id", "USR001")
+        customer_id = getattr(customer, "id_user", None) or getattr(customer, "user_id", "US004")
         sup_id = getattr(pesanan, "supplier_id", supplier_id)
         wh_id = getattr(pesanan, "warehouse_id", warehouse_id)
 
@@ -69,17 +69,26 @@ class LayananPenjualan:
             )
 
             for item in pesanan.items:
-                barang = self.repository.cari_barang_by_id(item.kode)
-                barang.kurangi_stok(item.jumlah_dipesan)
-
                 cursor.execute(
                     """
-                    UPDATE products
-                    SET product_name = %s, unit_price = %s
+                    SELECT warehouse_id, stock_quantity
+                    FROM inventory
                     WHERE product_id = %s
+                    ORDER BY (warehouse_id = %s) DESC, stock_quantity DESC
+                    LIMIT 1
+                    FOR UPDATE
                     """,
-                    (barang.nama, barang.harga, barang.kode),
+                    (item.kode, wh_id),
                 )
+                inv_row = cursor.fetchone()
+                if not inv_row or float(inv_row["stock_quantity"]) < item.jumlah_dipesan:
+                    tersedia = float(inv_row["stock_quantity"]) if inv_row else 0
+                    raise ValueError(
+                        f"Transaksi dibatalkan: Stok '{item.nama}' tidak cukup "
+                        f"(tersedia: {tersedia}, diminta: {item.jumlah_dipesan})."
+                    )
+                item_wh_id = inv_row["warehouse_id"]
+                balance_after = float(inv_row["stock_quantity"]) - item.jumlah_dipesan
 
                 order_item_id = f"OI-{uuid.uuid4().hex[:8].upper()}"
                 line_total = item.harga * item.jumlah_dipesan
@@ -95,7 +104,7 @@ class LayananPenjualan:
                         order_item_id,
                         pesanan.id_pesanan,
                         item.kode,
-                        wh_id,
+                        item_wh_id,
                         item.jumlah_dipesan,
                         item.harga,
                         line_total,
@@ -107,10 +116,12 @@ class LayananPenjualan:
                     UPDATE inventory
                     SET stock_quantity = stock_quantity - %s,
                         updated_at = CURRENT_TIMESTAMP
-                    WHERE product_id = %s AND warehouse_id = %s
+                    WHERE product_id = %s AND warehouse_id = %s AND stock_quantity >= %s
                     """,
-                    (item.jumlah_dipesan, item.kode, wh_id),
+                    (item.jumlah_dipesan, item.kode, item_wh_id, item.jumlah_dipesan),
                 )
+                if cursor.rowcount == 0:
+                    raise ValueError(f"Transaksi dibatalkan: Gagal mengurangi stok '{item.nama}'.")
 
                 movement_id = f"MOV-{uuid.uuid4().hex[:8].upper()}"
                 cursor.execute(
@@ -124,11 +135,11 @@ class LayananPenjualan:
                     (
                         movement_id,
                         item.kode,
-                        wh_id,
+                        item_wh_id,
                         pesanan.id_pesanan,
                         "out_sale",
                         -item.jumlah_dipesan,
-                        barang.stok,
+                        balance_after,
                         f"Penjualan pesanan {pesanan.id_pesanan}",
                     ),
                 )

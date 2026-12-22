@@ -22,7 +22,11 @@ def validasi_harga(harga_barang):
 
 # validasi stok
 def validasi_stok(stok_barang):
-    if not isinstance(stok_barang, int) or isinstance(stok_barang, bool):
+    if isinstance(stok_barang, bool):
+        raise ValueError("Harus berupa bilangan bulat")
+    if isinstance(stok_barang, float) and stok_barang.is_integer():
+        stok_barang = int(stok_barang)
+    if not isinstance(stok_barang, int):
         raise ValueError("Harus berupa bilangan bulat")
     if stok_barang < 0:
         raise ValueError("Stok barang kurang dari 0")
