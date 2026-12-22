@@ -20,6 +20,15 @@ class OrderHistoryPage(ctk.CTkFrame):
 
         self.scroll = ctk.CTkScrollableFrame(self, fg_color="transparent")
         self.scroll.pack(fill="both", expand=True, padx=10, pady=(4, 0))
+        self.bind("<Destroy>", self._on_destroy)
+
+    def _on_destroy(self, _event=None):
+        if self._job:
+            try:
+                self.after_cancel(self._job)
+            except Exception:
+                pass
+            self._job = None
 
     def on_show(self, **kwargs):
         self.refresh(**kwargs)
@@ -31,13 +40,14 @@ class OrderHistoryPage(ctk.CTkFrame):
                 self.after_cancel(self._job)
             except Exception:
                 pass
+            self._job = None
         if self.winfo_exists():
             self._job = self.after(self.REFRESH_MS, self._tick)
 
     def _tick(self):
-        if not self.winfo_exists():
+        self._job = None
+        if not self.winfo_exists() or not self.winfo_ismapped():
             return
-        # hanya auto-refresh jika halaman masih terlihat
         try:
             self.refresh()
         finally:

@@ -140,13 +140,13 @@ class SharedBridge:
     """
 
     DEFAULT_PROFILE = {
-        "user_id": "USR-CUST-001",
-        "nama": "Dika Ahmad",
-        "email": "dika@email.com",
-        "phone": "0812 3456 7890",
-        "address": "Jl. Melati No. 12, Surabaya, Jawa Timur 60234",
+        "user_id": "US004",
+        "nama": "Warung Makan Bu Tini",
+        "email": "customer1@octafood.id",
+        "phone": "081234560004",
+        "address": "Jl. Gayungsari Barat No. 18, Surabaya",
         "role": "Customer",
-        "saldo": 1500000.0,
+        "saldo": 2000000.0,
     }
 
     def __init__(
@@ -531,7 +531,13 @@ class SharedBridge:
             "items": hasil["items"],
         }
 
-        if self.mode != "postgresql":
+        if self.mode == "postgresql":
+            try:
+                from gui.order_store import upsert_order
+                upsert_order(order_record, getattr(self, "folder_data", None))
+            except Exception:
+                pass
+        else:
             prof = prof_res["data"]
             prof["saldo"] = hasil["sisa_saldo"]
             self.json_storage.simpan("customer_profile.json", prof)
@@ -556,10 +562,33 @@ class SharedBridge:
         try:
             from gui.order_store import load_orders
             rows = load_orders(self.folder_data if hasattr(self, "folder_data") else None)
-            # filter milik customer ini
             cid = str(self.customer_id or "")
-            mine = [r for r in rows if not cid or str(r.get("customer_id", "")) == cid or not r.get("customer_id")]
-            return {"ok": True, "message": "ok", "data": mine}
+            mine_json = [r for r in rows if not cid or str(r.get("customer_id", "")) == cid or not r.get("customer_id")]
+
+            if self.mode == "postgresql" and self.order_repo is not None:
+                db_rows = self.order_repo.ambil_order_customer(self.customer_id) or []
+                by_id: dict[str, dict] = {}
+                for r in db_rows:
+                    oid = str(r.get("order_id") or r.get("order_code") or "")
+                    if oid:
+                        row_copy = dict(r)
+                        row_copy["ordered_at"] = str(r.get("ordered_at") or "")
+                        row_copy["total_amount"] = float(r.get("total_amount") or 0)
+                        by_id[oid] = row_copy
+                for r in mine_json:
+                    oid = str(r.get("order_id") or r.get("order_code") or "")
+                    if oid:
+                        if oid in by_id:
+                            # Pertahankan status spesifik (accepted/shipped/rejected) dari order_store
+                            by_id[oid]["status"] = r.get("status") or by_id[oid].get("status")
+                            by_id[oid]["updated_at"] = r.get("updated_at") or by_id[oid].get("ordered_at")
+                        else:
+                            by_id[oid] = dict(r)
+                merged = list(by_id.values())
+                merged.sort(key=lambda x: str(x.get("updated_at") or x.get("ordered_at") or ""), reverse=True)
+                return {"ok": True, "message": "ok", "data": merged}
+
+            return {"ok": True, "message": "ok", "data": mine_json}
         except Exception as e:
             return {"ok": False, "message": str(e), "data": []}
 
@@ -571,9 +600,14 @@ class SharedBridge:
         if self.mode == "postgresql" and self.order_repo is not None:
             try:
                 detail = self.order_repo.cari_order_detail(order_id, customer_id=self.customer_id)
-                if not detail:
-                    return {"ok": False, "message": "Detail pesanan tidak ditemukan.", "data": None}
-                return {"ok": True, "message": "OK", "data": detail}
+                if detail:
+                    from gui.order_store import load_orders
+                    for o in load_orders(getattr(self, "folder_data", None)):
+                        if o.get("order_id") == order_id or o.get("order_code") == order_id:
+                            if o.get("status"):
+                                detail["status"] = o["status"]
+                            break
+                    return {"ok": True, "message": "OK", "data": detail}
             except Exception:
                 return {"ok": False, "message": "Gagal memuat detail pesanan.", "data": None}
 
@@ -601,10 +635,13 @@ class SharedBridge:
                 folder=getattr(self, "folder_data", None),
                 note="Customer — Paket Diterima",
             )
-            # sinkron PostgreSQL
-            if ok and self.mode == "postgresql" and getattr(self, "order_repo", None) is not None:
+            # sinkron PostgreSQL (tetap update DB jika order berasal dari PostgreSQL meski belum ada di JSON)
+            if self.mode == "postgresql" and getattr(self, "order_repo", None) is not None:
                 try:
-                    self.order_repo.update_status_order(order_id, "completed")
+                    affected = self.order_repo.update_status_order(order_id, "completed")
+                    if not ok and affected > 0:
+                        ok = True
+                        msg = "Status pesanan menjadi Paket Diterima."
                 except Exception:
                     pass
             return {"ok": ok, "message": msg, "data": data}
