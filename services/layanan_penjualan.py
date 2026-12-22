@@ -436,6 +436,26 @@ class LayananPenjualan:
                     "Saldo berubah atau tidak mencukupi."
                 )
 
+            saldo_sesudah = saldo - total
+            cursor.execute(
+                """
+                INSERT INTO saldo_transactions (
+                    transaction_id, user_id, order_id, tipe, jumlah,
+                    saldo_sebelum, saldo_sesudah, keterangan
+                )
+                VALUES (%s, %s, %s, 'payment', %s, %s, %s, %s)
+                """,
+                (
+                    f"SLD-{uuid.uuid4().hex[:10].upper()}",
+                    customer_id,
+                    order_id,
+                    total,
+                    saldo,
+                    saldo_sesudah,
+                    f"Pembayaran pesanan {order_code}",
+                ),
+            )
+
             return {
                 "order_id": order_id,
                 "order_code": order_code,
@@ -443,6 +463,6 @@ class LayananPenjualan:
                 "status": "pending",
                 "shipping_address": shipping_address,
                 "total_amount": total,
-                "sisa_saldo": saldo - total,
+                "sisa_saldo": saldo_sesudah,
                 "items": saved_items,
             }
