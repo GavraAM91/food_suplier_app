@@ -92,6 +92,11 @@ class HalamanAnalisisAI(ctk.CTkFrame):
             int(item.get("harga", 0)) * int(item.get("terjual", 0))
             for item in inventaris
         )
+        if omzet == 0 and hasattr(self.bridge, "ringkasan_pendapatan"):
+            try:
+                omzet = int(self.bridge.ringkasan_pendapatan().get("total_pendapatan", 0) or 0)
+            except Exception:
+                pass
         gudang = getattr(self.bridge, "gudang", None)
         nama_toko = (
             getattr(gudang, "nama", None)

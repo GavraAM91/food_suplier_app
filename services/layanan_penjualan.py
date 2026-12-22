@@ -42,57 +42,96 @@ class LayananPenjualan:
         if customer.saldo < total_harga:
             return False, f"Transaksi dibatalkan: Saldo {customer.nama} tidak mencukupi."
 
-        # Simpan header order ke database
         customer_id = getattr(customer, "id_user", None) or getattr(customer, "user_id", "USR001")
         sup_id = getattr(pesanan, "supplier_id", supplier_id)
         wh_id = getattr(pesanan, "warehouse_id", warehouse_id)
 
-        self.order_repo.tambah_order(
-            order_id=pesanan.id_pesanan,
-            order_code=pesanan.id_pesanan,
-            customer_id=customer_id,
-            supplier_id=sup_id,
-            subtotal_amount=total_harga,
-            discount_amount=0,
-            total_amount=total_harga,
-            status="completed",
-        )
-
-        # Kurangi stok, simpan item pesanan, dan catat mutasi stok ke database
-        for item in pesanan.items:
-            barang = self.repository.cari_barang_by_id(item.kode)
-            barang.kurangi_stok(item.jumlah_dipesan)
-            self.repository.update_barang(barang)
-
-            order_item_id = f"OI-{uuid.uuid4().hex[:8].upper()}"
-            line_total = item.harga * item.jumlah_dipesan
-            self.order_repo.tambah_order_item(
-                order_item_id=order_item_id,
-                order_id=pesanan.id_pesanan,
-                product_id=item.kode,
-                warehouse_id=wh_id,
-                quantity=item.jumlah_dipesan,
-                unit_price_snapshot=item.harga,
-                line_total=line_total,
+        # Simpan header order, item pesanan, kurangi stok, dan catat mutasi stok secara atomik
+        with Database.transaction() as (_conn, cursor):
+            cursor.execute(
+                """
+                INSERT INTO orders (
+                    order_id, order_code, customer_id, supplier_id,
+                    subtotal_amount, discount_amount, total_amount, status
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    pesanan.id_pesanan,
+                    pesanan.id_pesanan,
+                    customer_id,
+                    sup_id,
+                    total_harga,
+                    0,
+                    total_harga,
+                    "completed",
+                ),
             )
 
-            self.order_repo.kurangi_stok_inventory(
-                product_id=item.kode,
-                warehouse_id=wh_id,
-                jumlah=item.jumlah_dipesan,
-            )
+            for item in pesanan.items:
+                barang = self.repository.cari_barang_by_id(item.kode)
+                barang.kurangi_stok(item.jumlah_dipesan)
 
-            movement_id = f"MOV-{uuid.uuid4().hex[:8].upper()}"
-            self.order_repo.catat_stock_movement(
-                movement_id=movement_id,
-                product_id=item.kode,
-                warehouse_id=wh_id,
-                order_id=pesanan.id_pesanan,
-                movement_type="out_sale",
-                quantity_change=-item.jumlah_dipesan,
-                balance_after=barang.stok,
-                notes=f"Penjualan pesanan {pesanan.id_pesanan}",
-            )
+                cursor.execute(
+                    """
+                    UPDATE products
+                    SET product_name = %s, unit_price = %s
+                    WHERE product_id = %s
+                    """,
+                    (barang.nama, barang.harga, barang.kode),
+                )
+
+                order_item_id = f"OI-{uuid.uuid4().hex[:8].upper()}"
+                line_total = item.harga * item.jumlah_dipesan
+                cursor.execute(
+                    """
+                    INSERT INTO order_items (
+                        order_item_id, order_id, product_id, warehouse_id,
+                        quantity, unit_price_snapshot, line_total
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        order_item_id,
+                        pesanan.id_pesanan,
+                        item.kode,
+                        wh_id,
+                        item.jumlah_dipesan,
+                        item.harga,
+                        line_total,
+                    ),
+                )
+
+                cursor.execute(
+                    """
+                    UPDATE inventory
+                    SET stock_quantity = stock_quantity - %s,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE product_id = %s AND warehouse_id = %s
+                    """,
+                    (item.jumlah_dipesan, item.kode, wh_id),
+                )
+
+                movement_id = f"MOV-{uuid.uuid4().hex[:8].upper()}"
+                cursor.execute(
+                    """
+                    INSERT INTO stock_movements (
+                        movement_id, product_id, warehouse_id, order_id,
+                        movement_type, quantity_change, balance_after, notes
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        movement_id,
+                        item.kode,
+                        wh_id,
+                        pesanan.id_pesanan,
+                        "out_sale",
+                        -item.jumlah_dipesan,
+                        barang.stok,
+                        f"Penjualan pesanan {pesanan.id_pesanan}",
+                    ),
+                )
 
         customer.saldo -= total_harga
         self.riwayat_transaksi.append(pesanan)
