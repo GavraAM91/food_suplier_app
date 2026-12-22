@@ -515,8 +515,8 @@ class SharedBridge:
             )
         except ValueError as e:
             return {"ok": False, "message": str(e), "data": None}
-        except Exception:
-            return {"ok": False, "message": "Terjadi kegagalan saat memproses transaksi.", "data": None}
+        except Exception as e:
+            return {"ok": False, "message": f"Terjadi kegagalan saat memproses transaksi: {e}", "data": None}
 
         now_str = format_tanggal_id(datetime.now())
         order_record = {
