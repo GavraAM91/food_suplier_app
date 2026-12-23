@@ -47,5 +47,5 @@ def create_n8n_router(ai_service, RekomendasiMasuk, TriggerN8nRequest) -> APIRou
             raise HTTPException(status_code=400, detail=str(e))
         except Exception as e:
             raise HTTPException(status_code=502, detail=f"Gagal menghubungi n8n: {e}")
-
+ 
     return router

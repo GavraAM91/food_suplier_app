@@ -416,7 +416,7 @@ class BackendBridge:
         }
         return True, pesan, bukti
 
-    def ambil_riwayat_transaksi(self) -> list[dict]:
+
         if self.mode == "service":
             try:
                 from storage.database import Database

@@ -100,7 +100,7 @@ class LocalAuthStore:
                 if not self._verify(password, str(u.get("password", ""))):
                     raise ValueError("Password salah!")
                 return {k: v for k, v in u.items() if k != "password"}
-        raise ValueError("Email tidak ditemukan! Silakan buat akun terlebih dahulu.")
+        raise ValueError("Email tidak ditemukan! Silakan buat akun terlebih dahulu."    )
 
     def signup(
         self,
